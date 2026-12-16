@@ -341,16 +341,20 @@ body.hasmini #mini{display:block}
 
 <!-- ============ REPRODUCTOR COMPLETO ============ -->
 <style>
-#full{position:fixed;inset:0;z-index:40;background:radial-gradient(120% 60% at 50% 0%,#3a0d14 0%,#0d0b0c 62%);transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.8,.2,1);overflow-y:auto;overscroll-behavior:contain;padding:calc(8px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));visibility:hidden}
+#full{position:fixed;inset:0;z-index:40;--tint:#3a0d14;background:linear-gradient(180deg,var(--tint) 0%,#0d0b0c 70%);transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.8,.2,1);overflow-y:auto;overscroll-behavior:contain;padding:calc(8px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));visibility:hidden}
 #full.open{transform:none;visibility:visible}
 #full .wrap{display:grid;gap:14px}
-#full .top{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center}
+#full .top{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;align-items:center;text-align:center}
+#full .top #fSpot{width:auto;height:auto;min-height:40px;padding:6px 10px;display:flex;align-items:center;gap:6px;border:1px solid var(--y);color:var(--y);font:700 12px/1.1 "DM Sans",sans-serif;text-align:left;max-width:118px}
+#full .top #fSpot.on{background:var(--y);color:var(--on)}
+.nexthead{display:flex;justify-content:space-between;align-items:baseline}
+.nexthead button{color:var(--y);font-weight:700;font-size:14px;min-height:44px}
 #full .top button{width:44px;height:44px;display:grid;place-items:center}
 #full .top small{display:block;font-size:11px;color:var(--mute);letter-spacing:.04em}
-#full .top b{font:400 18px "Pirata One",serif}
-.cvwrap{position:relative;width:min(80vw,46vh,340px);aspect-ratio:320/380;margin:4px auto 0}
-.cvwrap>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.gx{position:absolute;left:6.875%;top:4.2%;width:86.25%;height:95.8%;overflow:hidden;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 276 364' preserveAspectRatio='none'%3E%3Cpath d='M0 364V102Q0 28 138 0Q276 28 276 102V364Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 276 364' preserveAspectRatio='none'%3E%3Cpath d='M0 364V102Q0 28 138 0Q276 28 276 102V364Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+#full .top b{font:400 17px "Pirata One",serif;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cvwrap{position:relative;width:min(84vw,44vh,360px);aspect-ratio:1;margin:10px auto 4px}
+.gx{position:absolute;inset:0;overflow:hidden;border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.65)}
+.cvwrap::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:3px;background:var(--glitch);background-size:70px 100%;opacity:.85}
 .gx i{position:absolute;inset:-6px;background:var(--img) center/cover no-repeat}
 .gx i.r{background-color:#ff1aa8;background-blend-mode:multiply;mix-blend-mode:screen;opacity:.45;transform:translateX(-3px);animation:gr 3.4s steps(1) infinite}
 .gx i.g{background-color:#19f0a8;background-blend-mode:multiply;mix-blend-mode:screen;opacity:.45;transform:translateX(3px);animation:gg 3.4s steps(1) infinite}
@@ -380,11 +384,10 @@ body.hasmini #mini{display:block}
     <div class="top">
       <button id="fClose" aria-label="Cerrar reproductor"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button>
       <div><small id="fFrom">REVELANDO</small><b id="fMix">Tu mezcla</b></div>
-      <button id="fToSet" aria-label="Ver lo que viene"><svg width="22" height="22" viewBox="0 0 20 20"><path d="M2 4h16M2 10h11M2 16h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button id="fSpot" aria-label="Manejar y sonar en la app de Spotify"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="14" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg><span id="fSpotT">Sonar en Spotify</span></button>
     </div>
     <div class="cvwrap">
       <div class="gx" id="gx"><i></i><i class="r"></i><i class="g"></i><span class="bars"></span><span class="scan"></span></div>
-      <svg viewBox="0 0 320 380" aria-hidden="true" fill="none" stroke="#d0121f"><path d="M22 380V118Q22 44 160 16Q298 44 298 118V380" stroke-width="3"/><path d="M8 380V112Q8 30 160 0Q312 30 312 112V380" stroke-width="1.5"/><circle cx="160" cy="16" r="10" fill="#0d0b0c" stroke-width="2"/><path d="M8 372H312" stroke-width="1.5"/></svg>
     </div>
     <div class="meta">
       <div><h2 id="fT">Nada sonando</h2><div class="ar" id="fA">Toca Revelar para empezar</div><span class="why" id="fWhy" hidden></span></div>
@@ -401,7 +404,7 @@ body.hasmini #mini{display:block}
     <div class="devrow"><button id="fDevBtn" aria-label="Elegir dónde suena"><svg width="20" height="20" viewBox="0 0 24 24"><rect x="2" y="4" width="13" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 18h7" stroke="currentColor" stroke-width="2"/><rect x="17" y="6" width="5" height="13" rx="1" fill="none" stroke="var(--red)" stroke-width="2"/></svg><span id="fDevName">Elegir dispositivo</span></button>
       <button class="btn y" id="fHere" hidden>Pasar aquí</button></div>
     <p class="live" id="fLive"></p>
-    <h3>Lo que viene</h3>
+    <div class="nexthead"><h3>Lo que viene</h3><button id="fToSet">Ver todo</button></div>
     <ol class="list" id="fNextList"></ol>
     <p class="note" id="fDev"></p>
   </div>
@@ -779,7 +782,15 @@ function order(list, prev) {
 }
 
 /* ---------- la radio infinita ---------- */
-let jumpOk = false;
+let jumpOk = false, lastStart = 0;
+/* una canción que pusiste desde Spotify: Vitral la toma, la deja sonar y después sigue con tu mezcla */
+function adopt(i) {
+  const t = { id: i.id, uri: i.uri, name: i.name, artists: i.artists, img: i.img, year: '', dur: i.dur, src: 'tuya', why: 'Puesta desde Spotify' };
+  radio.list.splice(radio.pos + 1, 0, t); radio.pos += 1; nowTrack = t; saveRadio();
+  dlog(`Adopté "${i.name}" puesta desde Spotify; después sigue la mezcla.`);
+  toast(`Vitral tomó "${i.name}". Cuando termine, sigue tu mezcla.`, 4500);
+  if (!demo) setTimeout(() => locked(async () => { await maybeExtend(); await replanFromHere(true); }), 800);
+}
 let lastUri = '', applyT, resyncT, vol = 0.9, fading = false;
 let pb = { playing: false, ms: 0, dur: 0, at: Date.now(), dev: '' };
 const upcoming = () => radio.list.slice(radio.pos + 1);
@@ -806,7 +817,7 @@ async function startPlayback(pos = radio.pos, ms = 0, devId = null, keep = false
   if (!uris.length) return;
   await noShuffle(dv.id);
   await api(`/me/player/play?device_id=${dv.id}`, { method: 'PUT', body: JSON.stringify({ uris, position_ms: Math.max(0, Math.floor(ms)) }) });
-  radio.pos = pos; radio.on = true; saveRadio(); if (!keep) lastUri = '';
+  radio.pos = pos; radio.on = true; saveRadio(); if (!keep) lastUri = ''; lastStart = Date.now();
   nowTrack = radio.list[pos]; pb = { playing: true, ms, dur: nowTrack?.dur || pb.dur, at: Date.now(), dev: dv.name };
   paintAll(); setTimeout(syncNow, 1200);
 }
@@ -874,7 +885,7 @@ function onTrack(i) {
     jumpOk = false;
     if (needReplan && radio.on && idx >= 0) { needReplan = false; setTimeout(() => locked(() => replanFromHere(true)), 400); }
     if (idx >= 0) { radio.pos = idx; served[t.id] = Date.now(); store.set('served', served); saveRadio(); if (radio.on) locked(maybeExtend); }
-    else if (radio.on && i.uri) { radio.on = false; saveRadio(); }
+    else if (radio.on && i.uri && Date.now() - lastStart > 3000) adopt(i);
     trIn(i.ms); paintList(); paintStats();
   }
   media(nowTrack, pb.playing); paintPlayer();
@@ -1119,6 +1130,24 @@ async function transferTo(id) {
     actDev = { id, name: id === sdkDev ? MYNAME : (actDev?.name || '') };
     toast(id === sdkDev ? 'Ahora suena en este dispositivo' : 'Listo, cambié el dispositivo');
     $('#devs').hidden = true; setTimeout(syncNow, 1200); setTimeout(syncNow, 3000);
+  } catch (e) { toast(e.message, 5000); }
+}
+
+async function goSpotify() {
+  activate();
+  if (demo) return toast('En la demo no se conecta a Spotify.');
+  try {
+    const d = await api('/me/player/devices'); const ds = (d?.devices || []).filter(x => x.id !== sdkDev && !/^Vitral/.test(x.name) && !x.is_restricted);
+    const dv = ds.find(x => x.is_active) || ds.find(x => x.type === 'Smartphone') || ds[0];
+    if (!dv) { showWarn(true); return; }
+    cfg.out = 'spotify'; saveCfg();
+    if (actDev && actDev.id === dv.id) { toast('Ya está sonando en Spotify (' + dv.name + ')'); }
+    else if (pb.playing || actDev) { await noShuffle(dv.id); await api('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [dv.id], play: true }) }); }
+    else if (radio.list.length && radio.pos >= 0) await startPlayback(radio.pos, pb.ms || 0, dv.id);
+    actDev = { id: dv.id, name: dv.name, type: dv.type };
+    if (player) { setTimeout(() => { try { player.disconnect(); } catch {} player = null; sdkDev = null; sdkState = null; sdkLoading = false; paintOut(); }, 1500); }
+    showWarn(false); toast(`Sonando en Spotify (${dv.name}). Vitral sigue manejando la mezcla.`, 5000);
+    paintOut(); paintPlayer(); setTimeout(syncNow, 1200);
   } catch (e) { toast(e.message, 5000); }
 }
 
@@ -1446,6 +1475,15 @@ function paintFullHead() {
   $('#fMix').textContent = radio.on ? mixLine() : (pb.dev || 'Vitral');
   $('#fLive').innerHTML = radio.on ? 'Esto no se acaba: cuando quedan pocas, Vitral agrega más con <b>tu mezcla</b>.' : 'Revelar está en pausa. Toca Revelar para volver al modo sin parar.';
 }
+function tintFrom(url) {
+  const f = $('#full');
+  if (!url || url.startsWith('data:')) { f.style.setProperty('--tint', '#3a0d14'); return; }
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 8, 8);
+    const d = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+    const n = d.length / 4, k = 0.55; f.style.setProperty('--tint', `rgb(${Math.round(r / n * k)},${Math.round(g / n * k)},${Math.round(b / n * k)})`); } catch { f.style.setProperty('--tint', '#3a0d14'); } };
+  im.onerror = () => f.style.setProperty('--tint', '#3a0d14'); im.src = url;
+}
 function setImg(el, url) { el.style.setProperty('--img', `url("${String(url).replace(/"/g, '%22')}")`); }
 function paintPlayer() {
   const t = nowTrack || radio.list[radio.pos] || null;
@@ -1456,11 +1494,13 @@ function paintPlayer() {
   $('#full').classList.toggle('paused', !pb.playing);
   if (!t) { $('#fT').textContent = 'Nada sonando'; $('#fA').textContent = 'Toca Revelar para empezar'; $('#fWhy').hidden = true; setImg($('#gx'), cover('nada')); return; }
   const img = t.img || cover(t.id || t.uri);
-  if ($('#mImg').dataset.u !== img) { $('#mImg').src = img; $('#mImg').dataset.u = img; setImg($('#gx'), img); }
+  if ($('#mImg').dataset.u !== img) { $('#mImg').src = img; $('#mImg').dataset.u = img; setImg($('#gx'), img); tintFrom(img); }
   const away = actDev && actDev.id !== sdkDev && !demo;
   $('#mT').textContent = t.name; $('#mA').innerHTML = away ? `<b>En ${esc(actDev.name)}</b> · ${esc(t.artists.join(', '))}` : (radio.on ? '<b>●</b> ' : '') + esc(t.artists.join(', '));
   $('#fDevName').textContent = demo ? 'Este dispositivo' : actDev ? (actDev.id === sdkDev ? 'Este dispositivo' : actDev.name) : 'Elegir dispositivo';
   $('#fHere').hidden = !(away && sdkDev);
+  const onSpot = !demo && actDev && actDev.id !== sdkDev && !/^Vitral/.test(actDev.name || '');
+  $('#fSpot').classList.toggle('on', !!onSpot); $('#fSpotT').textContent = onSpot ? 'En Spotify ✓' : 'Sonar en Spotify';
   $('#fT').textContent = t.name; $('#fA').textContent = t.artists.join(', ') + (t.year ? ' · ' + t.year : '');
   const S = SRC[t.src] || XSRC[t.src];
   if (S) { $('#fWhy').hidden = false; $('#fWhy').textContent = t.why || S.name; $('#fWhy').style.background = S.col; } else $('#fWhy').hidden = true;
@@ -1617,6 +1657,7 @@ $('#mPlay').addEventListener('click', ctlPlay);
 $('#mNext').addEventListener('click', () => ctlSkip(1));
 $('#fClose').addEventListener('click', () => closeFull());
 $('#fToSet').addEventListener('click', () => { closeFull(); go('set'); });
+$('#fSpot').addEventListener('click', goSpotify);
 $('#fPlay').addEventListener('click', ctlPlay);
 $('#fNext').addEventListener('click', () => ctlSkip(1));
 $('#fPrev').addEventListener('click', () => ctlSkip(-1));
@@ -1638,7 +1679,7 @@ $('#fHere').addEventListener('click', () => transferTo(sdkDev));
 $('#devClose').addEventListener('click', () => { $('#devs').hidden = true; });
 $('#devRefresh').addEventListener('click', openDevices);
 $('#devs').addEventListener('click', e => { if (e.target.id === 'devs') { $('#devs').hidden = true; return; } const b = e.target.closest('[data-dev]'); if (b && !b.disabled) transferTo(b.dataset.dev); });
-$('#wPlay').addEventListener('click', async () => { try { await startPlayback(Math.max(radio.pos, 0), pb.ms || 0); showWarn(false); } catch (e) { toast(e.message, 5000); } });
+$('#wPlay').addEventListener('click', async () => { if (cfg.out === 'spotify' || !sdkDev) return goSpotify(); try { await startPlayback(Math.max(radio.pos, 0), pb.ms || 0); showWarn(false); } catch (e) { toast(e.message, 5000); } });
 $('#wClose').addEventListener('click', () => showWarn(false));
 $('#cpLog').addEventListener('click', async () => { const t = store.get('log', []).join('\n') || 'Sin errores'; try { await navigator.clipboard.writeText(t); toast('Diagnóstico copiado'); } catch { toast('No pude copiar; mantén presionado el texto.'); } });
 $('#refresh').addEventListener('click', async () => { if (demo || !tok) return toast('Conecta Spotify primero.'); profile = null; ctx = null; store.del('profile'); store.del('disc'); go('home'); try { await buildProfile(prog); prog(1, 'Gustos actualizados.'); paintStats(); } catch (e) { toast(e.message); } });
