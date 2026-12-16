@@ -293,6 +293,9 @@ select,input[type=text],input[type=number]{width:100%;font-size:16px;padding:11p
     <label class="field"><span class="lab">No repetir una canción que ya sonó durante (días)</span><input type="number" id="fCool" min="1" max="365" inputmode="numeric"></label>
     <div class="row2"><button class="btn s" id="refresh">Releer mis gustos</button><button class="btn s" id="demoBtn">Probar demo</button></div>
     <p class="note" id="memInfo"></p>
+    <details style="margin-top:12px"><summary class="lab" style="cursor:pointer">Diagnóstico (últimos errores)</summary>
+      <ol id="dlog" style="font-size:12px;color:var(--mute);padding-left:18px;margin:8px 0;overflow-wrap:anywhere"></ol>
+      <button class="btn s" id="cpLog" style="width:100%">Copiar diagnóstico</button></details>
     <div class="row2" style="margin-top:10px"><button class="danger" id="clrHist">Borrar memoria</button><button class="danger" id="logout">Desconectar</button></div>
   </section>
   <p class="note" style="margin:26px 0 8px">Vitral es un proyecto personal sin fines comerciales que usa la API de Spotify y la de Last.fm. La música siempre suena desde Spotify.</p>
@@ -405,6 +408,17 @@ nav svg{width:24px;height:24px}
   <button data-v="cfg"><svg viewBox="0 0 24 24"><path d="M12 1C15 1 16 5 14.5 8 18 6.5 23 8 23 12S18 17.5 14.5 16C16 19 15 23 12 23S8 19 9.5 16C6 17.5 1 16 1 12S6 6.5 9.5 8C8 5 9 1 12 1Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="var(--red)"/></svg>Ajustes</button>
 </div></nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<style>
+#warn{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:55;max-width:624px;margin:0 auto;background:#1d1517;border:2px solid var(--y);padding:12px;display:grid;gap:10px}
+#warn[hidden]{display:none}
+#warn p{margin:0;font-size:14px}
+#warn .row2 a,#warn .row2 button{min-height:46px}
+</style>
+<div id="warn" hidden role="alert">
+  <p>Spotify no deja reproducir dentro del navegador de este celular. Vitral va a sonar en tu app de Spotify: ábrela, vuelve aquí y toca Reproducir.</p>
+  <div class="row2"><a class="btn y" href="spotify:" id="wOpen">Abrir Spotify</a><button class="btn p" id="wPlay">Reproducir</button></div>
+  <button class="lab" id="wClose" style="min-height:36px;text-align:right">Cerrar</button>
+</div>
 
 <script>
 {
@@ -525,7 +539,7 @@ async function api(path, opt = {}, retry = 1) {
   if (r.status === 429 && retry) { await sleep(Math.min(+(r.headers.get('Retry-After') || 2), 10) * 1000); return api(path, opt, retry - 1); }
   if (r.status === 401 && retry) { tok.e = 0; return api(path, opt, retry - 1); }
   const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch {}
-  if (!r.ok) { const e = new Error(j?.error?.message || ('Spotify ' + r.status)); e.status = r.status; e.reason = j?.error?.reason; throw e; }
+  if (!r.ok) { const e = new Error(j?.error?.message || ('Spotify ' + r.status)); e.status = r.status; e.reason = j?.error?.reason; dlog(`${(opt.method || 'GET')} ${path.split('?')[0]} → ${r.status} ${e.message}`); throw e; }
   return j;
 }
 /* ---------- Last.fm ---------- */
@@ -741,6 +755,7 @@ async function device() {
 async function pickDevice() {
   if (cfg.out !== 'spotify' && sdkDev) return { id: sdkDev, name: 'Vitral' };
   const dv = await device();
+  if (!dv && cfg.out === 'spotify') showWarn(true);
   if (!dv) throw new Error(cfg.out !== 'spotify' ? 'El reproductor interno no está listo y no encuentro Spotify abierto. Mira Ajustes → Dónde suena.' : 'Abre Spotify en tu celular, pon cualquier canción 2 segundos y vuelve a tocar aquí.');
   return dv;
 }
@@ -914,6 +929,26 @@ function fromSdk(st) {
   const c = st.track_window.current_track;
   return { uri: c.linked_from?.uri || c.uri, id: c.id || c.uri.split(':').pop(), name: c.name, artists: (c.artists || []).map(a => a.name), img: (c.album?.images || [])[0]?.url || '', playing: !st.paused, ms: st.position, dur: st.duration, dev: 'Vitral' };
 }
+let pbErrs = [];
+function onSdkError(message) {
+  dlog('Reproductor interno: ' + message);
+  const now = Date.now(); pbErrs = pbErrs.filter(t => now - t < 120000); pbErrs.push(now);
+  if (pbErrs.length < 2) { const ms = msNow(); setTimeout(() => startPlayback(radio.pos, ms).catch(e => dlog(e.message)), 900); return; }
+  fallbackToApp(message);
+}
+async function fallbackToApp(why) {
+  store.set('sdkBroken', { ts: Date.now(), why: String(why || '') });
+  cfg.out = 'spotify'; saveCfg();
+  const ms = msNow(), pos = radio.pos;
+  if (player) { try { player.disconnect(); } catch {} player = null; sdkDev = null; sdkState = null; sdkLoading = false; }
+  pb = { ...pb, playing: false, ms, at: Date.now() };
+  paintOut(); paintPlayer(); showWarn(true);
+  try { if (radio.list.length && pos >= 0 && await device()) { await startPlayback(pos, ms); showWarn(false); toast('Tu navegador no deja que Spotify suene dentro de Vitral. Pasé la música a tu app de Spotify.', 6500); } }
+  catch (e) { dlog(e.message); }
+}
+function showWarn(on) { $('#warn').hidden = !on; }
+function dlog(m) { const l = store.get('log', []); l.unshift(new Date().toLocaleTimeString('es') + ' · ' + m); store.set('log', l.slice(0, 20)); if (document.getElementById('dlog')) paintLog(); }
+function paintLog() { const l = store.get('log', []); $('#dlog').innerHTML = l.length ? l.map(x => `<li>${esc(x)}</li>`).join('') : '<li>Sin errores registrados.</li>'; }
 function loadSDK() {
   if (player || sdkLoading || !tok || !canNet || demo || cfg.out === 'spotify') return paintOut();
   if (!String(tok.s || '').includes('streaming')) { sdkFail = 'scope'; return paintOut(); }
@@ -923,8 +958,8 @@ function loadSDK() {
     player.addListener('ready', ({ device_id }) => { sdkDev = device_id; sdkFail = ''; paintOut(); });
     player.addListener('not_ready', () => { sdkDev = null; paintOut(); });
     for (const ev of ['initialization_error', 'authentication_error', 'account_error'])
-      player.addListener(ev, ({ message }) => { sdkFail = ev; sdkDev = null; console.warn(ev, message); paintOut(); });
-    player.addListener('playback_error', ({ message }) => { console.warn('playback_error', message); toast('Esta canción falló en Vitral. Paso a la siguiente.'); player.nextTrack().catch(() => {}); });
+      player.addListener(ev, ({ message }) => { sdkFail = ev; sdkDev = null; dlog('Reproductor interno (' + ev + '): ' + message); paintOut(); });
+    player.addListener('playback_error', ({ message }) => onSdkError(message));
     player.addListener('autoplay_failed', () => toast('El navegador frenó el arranque. Toca play una vez.'));
     player.addListener('player_state_changed', st => { sdkState = st; if (st && st.track_window?.current_track) onTrack(fromSdk(st)); else paintPlayer(); });
     player.connect().then(ok => { if (!ok) { sdkFail = 'connect'; paintOut(); } });
@@ -1301,7 +1336,8 @@ function paintOut() {
   $$('#out button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cfg.out));
   $('#trans').innerHTML = Object.entries(TRN).map(([k, n]) => `<button data-t="${k}" aria-pressed="${cfg.trans === k}">${n}</button>`).join('');
   $('#fxVol').value = Math.round(fxG() * 100);
-  const msg = cfg.out === 'spotify' ? 'Vitral manda la música a tu app de Spotify (tiene que haber estado abierta hace poco).'
+  const broken = store.get('sdkBroken', null);
+  const msg = cfg.out === 'spotify' ? (broken ? 'En este celular el reproductor interno falló (el navegador no pasa la protección de audio de Spotify), así que Vitral usa tu app de Spotify. Puedes intentar otra vez con "En Vitral".' : 'Vitral manda la música a tu app de Spotify (tiene que haber estado abierta hace poco).')
     : demo || !tok ? 'Se activa cuando conectes Spotify.'
     : sdkFail === 'scope' ? 'Falta un permiso nuevo. Toca "Reconectar Spotify" arriba una vez.'
     : sdkDev ? 'Reproductor interno listo: la música suena dentro de Vitral.'
@@ -1375,7 +1411,7 @@ function go(v) {
   $$('nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.v === v));
   if (v === 'set') { paintList(); loadDiscover(); }
   if (v === 'find') { paintRecent(); setTimeout(() => { if (!$('#q').value) $('#q').focus(); }, 50); }
-  if (v === 'cfg') paintCfg();
+  if (v === 'cfg') { paintCfg(); paintLog(); }
   window.scrollTo(0, 0); window.claude?.hot?.snapshot?.(() => ({ tab }));
 }
 $$('nav button').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
@@ -1415,10 +1451,13 @@ $('#login').addEventListener('click', login);
 $('#cpRedir').addEventListener('click', async () => { try { await navigator.clipboard.writeText(redirect()); toast('Copiada'); } catch { toast('Mantén presionado el texto para copiarlo'); } });
 for (const [id, k, num] of [['#fClient', 'clientId'], ['#fLfmUser', 'lfmUser'], ['#fLfmKey', 'lfmKey'], ['#fCool', 'cooldown', 1]])
   $(id).addEventListener('change', e => { cfg[k] = num ? Math.max(1, Math.min(365, +e.target.value || 30)) : e.target.value.trim(); saveCfg(); if (k.startsWith('lfm')) { profile = null; ctx = null; store.del('profile'); } paintStats(); });
-$('#out').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; cfg.out = v; saveCfg(); if (v === 'app') loadSDK(); else if (player) { player.disconnect(); player = null; sdkDev = null; sdkState = null; sdkLoading = false; } paintOut(); });
+$('#out').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; cfg.out = v; saveCfg(); if (v === 'app') { store.del('sdkBroken'); pbErrs = []; } if (v === 'app') loadSDK(); else if (player) { player.disconnect(); player = null; sdkDev = null; sdkState = null; sdkLoading = false; } paintOut(); });
 $('#trans').addEventListener('click', e => { const k = e.target.closest('button')?.dataset.t; if (!k) return; cfg.trans = k; saveCfg(); paintOut(); if (k === 'ninguna') volIn(0); });
 $('#fxVol').addEventListener('input', e => { cfg.fxVol = +e.target.value / 100; saveCfg(); });
 $('#trTest').addEventListener('click', trTest);
+$('#wPlay').addEventListener('click', async () => { try { await startPlayback(Math.max(radio.pos, 0), pb.ms || 0); showWarn(false); } catch (e) { toast(e.message, 5000); } });
+$('#wClose').addEventListener('click', () => showWarn(false));
+$('#cpLog').addEventListener('click', async () => { const t = store.get('log', []).join('\n') || 'Sin errores'; try { await navigator.clipboard.writeText(t); toast('Diagnóstico copiado'); } catch { toast('No pude copiar; mantén presionado el texto.'); } });
 $('#refresh').addEventListener('click', async () => { if (demo || !tok) return toast('Conecta Spotify primero.'); profile = null; ctx = null; store.del('profile'); store.del('disc'); go('home'); try { await buildProfile(prog); prog(1, 'Gustos actualizados.'); paintStats(); } catch (e) { toast(e.message); } });
 $('#demoBtn').addEventListener('click', () => { demo = true; store.set('demo', true); paintStatus(); go('home'); demoStart(); });
 $('#clrHist').addEventListener('click', e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Toca otra vez para borrar'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Borrar memoria'; }, 4000); return; } served = {}; heard = {}; bans = { artists: [], tracks: [] }; profile = null; ctx = null; ['served', 'heard', 'bans', 'profile', 'disc'].forEach(store.del); b.textContent = 'Borrar memoria'; delete b.dataset.sure; paintStats(); toast('Memoria borrada'); });
