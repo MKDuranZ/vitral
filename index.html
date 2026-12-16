@@ -951,8 +951,11 @@ async function startPlayback(pos = radio.pos, ms = 0, devId = null, keep = false
   const dv = devId ? { id: devId, name: actDev?.name || '' } : await pickDevice();
   const uris = radio.list.slice(pos, pos + 50).filter((t, k) => k === 0 || !t.q).map(t => t.uri).filter(Boolean);
   if (!uris.length) return;
+  const t0 = Date.now();
   await noShuffle(dv.id);
   await api(`/me/player/play?device_id=${dv.id}`, { method: 'PUT', body: JSON.stringify({ uris, position_ms: Math.max(0, Math.floor(ms)) }) });
+  /* el Spotify de escritorio ignora position_ms al recibir una lista: se le pide el salto aparte */
+  if (ms > 2000) { await sleep(600); try { await api(`/me/player/seek?position_ms=${Math.floor(ms + Date.now() - t0)}&device_id=${dv.id}`, { method: 'PUT' }); } catch (e) { dlog('No pude saltar al segundo donde iba: ' + e.message); } }
   radio.pos = pos; radio.on = true; saveRadio(); if (!keep) lastUri = ''; lastStart = Date.now(); ctrl = true;
   nowTrack = radio.list[pos]; pb = { playing: true, ms, dur: nowTrack?.dur || pb.dur, at: Date.now(), dev: dv.name };
   paintAll(); setTimeout(syncNow, 1200);
