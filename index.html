@@ -779,6 +779,7 @@ function order(list, prev) {
 }
 
 /* ---------- la radio infinita ---------- */
+let jumpOk = false;
 let lastUri = '', applyT, resyncT, vol = 0.9, fading = false;
 let pb = { playing: false, ms: 0, dur: 0, at: Date.now(), dev: '' };
 const upcoming = () => radio.list.slice(radio.pos + 1);
@@ -798,13 +799,14 @@ async function pickDevice() {
   if (!dv) throw new Error(cfg.out !== 'spotify' ? 'El reproductor interno no está listo y no encuentro Spotify abierto. Mira Ajustes → Dónde suena.' : 'Abre Spotify en tu celular, pon cualquier canción 2 segundos y vuelve a tocar aquí.');
   return dv;
 }
-async function startPlayback(pos = radio.pos, ms = 0, devId = null) {
+async function startPlayback(pos = radio.pos, ms = 0, devId = null, keep = false) {
   if (demo) { radio.pos = pos; radio.on = true; nowTrack = radio.list[pos]; pb = { playing: true, ms, dur: 200000, at: Date.now() }; demoTop(); saveRadio(); paintAll(); return; }
   const dv = devId ? { id: devId, name: actDev?.name || '' } : await pickDevice();
   const uris = radio.list.slice(pos, pos + 50).filter((t, k) => k === 0 || !t.q).map(t => t.uri).filter(Boolean);
   if (!uris.length) return;
+  await noShuffle(dv.id);
   await api(`/me/player/play?device_id=${dv.id}`, { method: 'PUT', body: JSON.stringify({ uris, position_ms: Math.max(0, Math.floor(ms)) }) });
-  radio.pos = pos; radio.on = true; saveRadio(); lastUri = '';
+  radio.pos = pos; radio.on = true; saveRadio(); if (!keep) lastUri = '';
   nowTrack = radio.list[pos]; pb = { playing: true, ms, dur: nowTrack?.dur || pb.dur, at: Date.now(), dev: dv.name };
   paintAll(); setTimeout(syncNow, 1200);
 }
@@ -813,20 +815,30 @@ async function currentPos() {
   if (usingSdk()) { const st = await player.getCurrentState(); if (!st) return null; const c = st.track_window.current_track; return { uri: c.linked_from?.uri || c.uri, ms: st.position }; }
   const s = await api('/me/player'); return s?.item ? { uri: s.item.linked_from?.uri || s.item.uri, ms: s.progress_ms } : null;
 }
-async function replanFromHere() {
+let replans = [], needReplan = false, extPos = -9, shuffleWarned = false;
+async function noShuffle(devId) {
+  if (demo) return;
+  try { await api(`/me/player/shuffle?state=false${devId ? '&device_id=' + devId : ''}`, { method: 'PUT' }); } catch {}
+}
+async function replanFromHere(force) {
   const cp = await currentPos().catch(() => null);
   const cur = radio.list[radio.pos];
   const same = cp && cur && cp.uri === cur.uri;
   if (demo) { paintAll(); return; }
   if (!pb.playing && !same) { saveRadio(); paintAll(); return; }
-  await startPlayback(same ? radio.pos : radio.pos + 1, same ? cp.ms : 0, actDev?.id || null);
+  const now = Date.now(); replans = replans.filter(t => now - t < 60000);
+  if (!force && replans.length >= 3) { dlog('Freno: demasiados reenvíos a Spotify en un minuto; espero a la próxima canción.'); needReplan = true; return; }
+  replans.push(now);
+  await startPlayback(same ? radio.pos : radio.pos + 1, same ? cp.ms : 0, actDev?.id || null, same);
 }
 async function maybeExtend() {
-  if (!radio.on || upcoming().length >= 4) return;
+  if (!radio.on || upcoming().length >= 4 || extPos === radio.pos) return;
+  extPos = radio.pos;
   const more = demo ? demoMore(10) : await nextBatch(10, radio.list[radio.list.length - 1]);
-  if (!more.length) return;
+  if (!more.length) { dlog('No encontré más canciones para la cola con esta mezcla.'); return; }
   radio.list.push(...more); saveRadio(); paintList();
-  if (!demo) await replanFromHere();
+  if (demo) return;
+  if (msNow() < 9000 || upcoming().length - more.length < 2) await replanFromHere(); else needReplan = true;
 }
 async function applyMix(msg = 'Lo que viene ya sigue tu mezcla nueva') {
   if (!radio.on || radio.pos < 0) return;
@@ -836,7 +848,7 @@ async function applyMix(msg = 'Lo que viene ya sigue tu mezcla nueva') {
   gone.forEach(t => { if (pools[t.src] && !(staleGenres && (t.src === 'epoca' || t.src === 'sorpresa'))) pools[t.src].unshift(t); });
   staleGenres = false;
   radio.list.push(...mine, ...await nextBatch(10, mine[mine.length - 1] || radio.list[radio.pos]));
-  await replanFromHere(); toast(msg);
+  await replanFromHere(true); toast(msg);
 }
 let staleGenres = false;
 function scheduleApply(genresChanged) {
@@ -845,7 +857,7 @@ function scheduleApply(genresChanged) {
   if (!radio.on) return;
   clearTimeout(applyT); applyT = setTimeout(() => locked(() => applyMix()), 1300);
 }
-function scheduleResync() { clearTimeout(resyncT); resyncT = setTimeout(() => locked(async () => { await maybeExtend(); await replanFromHere(); }), 1500); }
+function scheduleResync() { clearTimeout(resyncT); resyncT = setTimeout(() => locked(async () => { await maybeExtend(); await replanFromHere(true); }), 1500); }
 
 /* reacción a cada cambio de canción */
 function onTrack(i) {
@@ -858,6 +870,9 @@ function onTrack(i) {
     lastUri = i.uri;
     if (i.id && !heard[i.id]) { heard[i.id] = Date.now(); store.set('heard', heard); if (profile && !profile.demo) { profile.known.push(i.id); store.set('profile', profile); } }
     if (t) t.q = false;
+    if (idx > radio.pos + 1 && radio.on && !t?.q && !jumpOk) dlog(`Spotify saltó ${idx - radio.pos} canciones adelante (¿aleatorio activado en Spotify?)`);
+    jumpOk = false;
+    if (needReplan && radio.on && idx >= 0) { needReplan = false; setTimeout(() => locked(() => replanFromHere(true)), 400); }
     if (idx >= 0) { radio.pos = idx; served[t.id] = Date.now(); store.set('served', served); saveRadio(); if (radio.on) locked(maybeExtend); }
     else if (radio.on && i.uri) { radio.on = false; saveRadio(); }
     trIn(i.ms); paintList(); paintStats();
@@ -869,6 +884,7 @@ async function syncNow() {
   try {
     if (usingSdk()) { const st = await player.getCurrentState(); if (st) onTrack(fromSdk(st)); return; }
     const s = await api('/me/player?additional_types=track');
+    if (s?.shuffle_state && radio.on) { noShuffle(s.device?.id); if (!shuffleWarned) { shuffleWarned = true; toast('Apagué el aleatorio de Spotify: Vitral ya revuelve a su manera y el aleatorio le desordenaba la cola.', 6000); dlog('Aleatorio de Spotify estaba activado; lo apagué.'); } }
     if (s?.item) onTrack({ uri: s.item.linked_from?.uri || s.item.uri, id: s.item.id, name: s.item.name, artists: s.item.artists.map(a => a.name), img: (s.item.album?.images || [])[0]?.url || '', playing: s.is_playing, ms: s.progress_ms, dur: s.item.duration_ms, dev: s.device?.name || '', devId: s.device?.id || '', devType: s.device?.type || '' });
     else if (pb.playing) { pb.playing = false; paintPlayer(); }
   } catch (e) { if (e.fatal) toast(e.message); }
@@ -974,6 +990,7 @@ function fromSdk(st) {
 let pbErrs = [];
 function onSdkError(message) {
   dlog('Reproductor interno: ' + message);
+  if (actDev && actDev.id !== sdkDev) return;
   const now = Date.now(); pbErrs = pbErrs.filter(t => now - t < 120000); pbErrs.push(now);
   if (pbErrs.length < 2) { const ms = msNow(); setTimeout(() => startPlayback(radio.pos, ms).catch(e => dlog(e.message)), 900); return; }
   fallbackToApp(message);
@@ -985,7 +1002,7 @@ async function fallbackToApp(why) {
   if (player) { try { player.disconnect(); } catch {} player = null; sdkDev = null; sdkState = null; sdkLoading = false; }
   pb = { ...pb, playing: false, ms, at: Date.now() };
   paintOut(); paintPlayer(); showWarn(true);
-  try { if (radio.list.length && pos >= 0 && await device()) { await startPlayback(pos, ms); showWarn(false); toast('Tu navegador no deja que Spotify suene dentro de Vitral. Pasé la música a tu app de Spotify.', 6500); } }
+  try { if (radio.list.length && pos >= 0 && (!actDev || actDev.id === sdkDev || !pb.playing) && await device()) { await startPlayback(pos, ms); showWarn(false); toast('Tu navegador no deja que Spotify suene dentro de Vitral. Pasé la música a tu app de Spotify.', 6500); } }
   catch (e) { dlog(e.message); }
 }
 function showWarn(on) { $('#warn').hidden = !on; }
@@ -1003,7 +1020,7 @@ function loadSDK() {
       player.addListener(ev, ({ message }) => { sdkFail = ev; sdkDev = null; dlog('Reproductor interno (' + ev + '): ' + message); paintOut(); });
     player.addListener('playback_error', ({ message }) => onSdkError(message));
     player.addListener('autoplay_failed', () => toast('El navegador frenó el arranque. Toca play una vez.'));
-    player.addListener('player_state_changed', st => { sdkState = st; if (st && st.track_window?.current_track) onTrack(fromSdk(st)); else paintPlayer(); });
+    player.addListener('player_state_changed', st => { if (st?.shuffle && radio.on) noShuffle(sdkDev); sdkState = st; if (st && st.track_window?.current_track) onTrack(fromSdk(st)); else paintPlayer(); });
     player.connect().then(ok => { if (!ok) { sdkFail = 'connect'; paintOut(); } });
   };
   const sc = document.createElement('script'); sc.src = 'https://sdk.scdn.co/spotify-player.js'; sc.async = true;
@@ -1036,7 +1053,7 @@ async function ctlPlay() {
   } catch (e) { toast(e.message, 5000); }
 }
 async function ctlSkip(dir) {
-  activate();
+  activate(); jumpOk = true;
   if (demo) return demoStep(dir);
   try {
     if (usingSdk()) { await (dir > 0 ? player.nextTrack() : player.previousTrack()); return; }
