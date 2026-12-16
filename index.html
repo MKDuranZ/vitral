@@ -698,7 +698,7 @@ async function pollNow() {
   clearTimeout(pollT);
   if (tab !== 'now' || document.hidden) return;
   if (demo) { paintNow(set[0] ? { item: set[0], is_playing: true, progress_ms: 64000, dur: 201000, demo: true } : null); return; }
-  if (!tok) return;
+  if (!tok) { if (!nowTrack) paintNow(null); return; }
   if (usingSdk()) { try { const st = await player.getCurrentState(); if (st) { sdkState = st; onSdkState(st); } } catch {} pollT = setTimeout(pollNow, 1000); return; }
   try {
     const s = await api('/me/player?additional_types=track');
@@ -843,7 +843,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ta
 
 /* ---------- arranque ---------- */
 async function start(d) {
-  stripes(); paintMix(); paintGenres(); paintEras(); paintSet(); paintCfg();
+  stripes(); paintNow(null); paintMix(); paintGenres(); paintEras(); paintSet(); paintCfg();
   try { await fetch('https://api.spotify.com/v1/', { mode: 'no-cors', cache: 'no-store' }); } catch { canNet = false; }
   if (!canNet && !tok) { demo = true; }
   await handleCallback();
