@@ -453,7 +453,7 @@ nav svg{width:24px;height:24px}
 #cool b{font:400 26px/1 "Pirata One",serif;color:var(--y);grid-row:span 2}
 #cool p{margin:0;font-size:13px}#cool small{color:var(--mute);font-size:12px}
 </style>
-<div id="cool" hidden role="status" aria-live="off"><p>Spotify pidió una pausa. Podrás buscar y revelar otra vez en</p><b id="coolT">0:00</b><small id="coolAt"></small></div>
+<div id="cool" hidden role="status" aria-live="off"><p id="coolMsg">Spotify pidió una pausa.</p><b id="coolT">0:00</b><small id="coolAt"></small><button class="btn s" id="coolTry" style="grid-column:1/-1;min-height:40px;font-size:13px" hidden>Probar ahora</button></div>
 <style>
 .devrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .devrow #fDevBtn{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--y);font-weight:700;font-size:14px;text-align:left}
@@ -623,38 +623,84 @@ async function token() {
   try { return await tokenReq({ grant_type: 'refresh_token', refresh_token: tok.r, client_id: cfg.clientId }); }
   catch { tok = null; store.del('tok'); paintStatus(); const e = new Error('La sesión venció. Conecta Spotify otra vez.'); e.fatal = true; throw e; }
 }
-let coolUntil = 0; try { coolUntil = +JSON.parse(localStorage.getItem('vtr_cool') || '0') || 0; } catch {}
+/* ---------- cuotas de Spotify: cada grupo de consultas tiene su propio freno ---------- */
+const bucketOf = p => p.startsWith('/me/player') ? 'player' : /^\/(search|artists|albums|playlists|tracks)/.test(p) ? 'catalog' : 'me';
+const BNAME = { catalog: 'búsquedas y catálogo', me: 'tu biblioteca y tus gustos', player: 'el reproductor' };
+let cool = store.get('cool2', {});
+const coolLeft = b => Math.max(0, (cool[b]?.until || 0) - Date.now());
+const anyCool = () => ['catalog', 'me', 'player'].map(b => [b, coolLeft(b)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1])[0];
+const coolUntil = 0;
 const waitTxt = s => s < 90 ? `${s} s` : s < 5400 ? `${Math.ceil(s / 60)} min` : `${Math.round(s / 3600)} h`;
+const clock = t => new Date(t).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
+function useCount(b) { if (b !== 'catalog') return; const d = new Date().toDateString(), u = store.get('usage', { d, n: 0 }); if (u.d !== d) { u.d = d; u.n = 0; } u.n++; store.set('usage', u); }
 let coolTimer = null, coolWas = false;
 function paintCool() {
-  const left = Math.ceil((coolUntil - Date.now()) / 1000), box = $('#cool');
-  if (left > 0) {
+  const c = anyCool(), box = $('#cool');
+  if (c && c[0] !== 'player') {
+    const [b, ms] = c, left = Math.ceil(ms / 1000), q = cool[b]?.quota;
     box.hidden = false; coolWas = true;
+    $('#coolMsg').textContent = q ? `Spotify agotó por ahora la cuota de ${BNAME[b]} de tu app (es un límite de Spotify para apps personales; el reproductor sigue funcionando). Vuelvo a probar en` : `Spotify pidió una pausa corta para ${BNAME[b]}. Podrás seguir en`;
     const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), sec = left % 60;
     $('#coolT').textContent = (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
-    $('#coolAt').textContent = 'a las ' + new Date(coolUntil).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
+    $('#coolAt').textContent = 'a las ' + clock(cool[b].until);
+    $('#coolTry').hidden = !q;
     if (!coolTimer) coolTimer = setInterval(paintCool, 1000);
   } else {
     box.hidden = true; clearInterval(coolTimer); coolTimer = null;
-    if (coolWas) { coolWas = false; try { localStorage.removeItem('vtr_cool'); } catch {} toast('Listo, ya puedes buscar y revelar otra vez.', 4000);
+    if (coolWas) { coolWas = false; toast('Vitral puede volver a buscar. Si Spotify sigue sin cuota, te aviso.', 4000);
       if (tab === 'find' && $('#q').value.trim().length > 1 && !lastRes) doSearch($('#q').value); if (tab === 'set') loadDiscover(true); }
   }
 }
-function rateErr() { const s = Math.max(1, Math.ceil((coolUntil - Date.now()) / 1000)); const e = new Error(`Spotify pidió una pausa por demasiadas solicitudes. Vuelve a intentar en ${waitTxt(s)}.`); e.fatal = true; e.rate = true; return e; }
+function rateErr(b) {
+  const c = cool[b] || {}, s = Math.max(1, Math.ceil(coolLeft(b) / 1000));
+  const e = new Error(c.quota ? `Spotify agotó por ahora la cuota de ${BNAME[b]} de tu app. Vitral vuelve a probar a las ${clock(c.until)}.` : `Spotify pidió una pausa corta. Intenta en ${waitTxt(s)}.`);
+  e.fatal = true; e.rate = true; e.quota = !!c.quota; return e;
+}
+async function probeCatalog() {
+  if (!tok) return;
+  const old = cool.catalog; delete cool.catalog; store.set('cool2', cool);
+  try { await api('/search?type=artist&limit=1&q=a'); toast('Spotify ya tiene cuota otra vez. Listo para buscar.', 4000); }
+  catch (e) { if (!e.rate) { cool.catalog = old; store.set('cool2', cool); } toast(e.message, 6000); }
+  paintCool();
+}
 async function api(path, opt = {}, retry = 1) {
-  if (Date.now() < coolUntil) throw rateErr();
+  const b = bucketOf(path);
+  if (coolLeft(b) > 0) throw rateErr(b);
   const t = await token();
+  useCount(b);
   const r = await fetch('https://api.spotify.com/v1' + path, { ...opt, headers: { Authorization: 'Bearer ' + t, ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
-  if (r.status === 429) {
-    const ra = Math.max(3, +(r.headers.get('Retry-After') || 10));
-    if (ra <= 3 && retry) { await sleep(ra * 1000); return api(path, opt, retry - 1); }
-    coolUntil = Date.now() + ra * 1000; try { localStorage.setItem('vtr_cool', JSON.stringify(coolUntil)); } catch {} paintCool(); dlog(`Spotify pidió una pausa de ${waitTxt(ra)} (demasiadas solicitudes) en ${path.split('?')[0]}`);
-    throw rateErr();
-  }
   if (r.status === 401 && retry) { tok.e = 0; return api(path, opt, retry - 1); }
   const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch {}
+  if (r.status === 429) {
+    const quota = j?.error?.reason === 'QUOTA_EXCEEDED', now = Date.now();
+    if (quota) {
+      const prev = cool[b];
+      if (prev?.quota && prev.until > now) { store.set('cool2', cool); paintCool(); throw rateErr(b); }
+      const step = Math.min(prev?.quota && now - prev.until < 3600e3 ? prev.step * 2 : 20, 240);
+      cool[b] = { until: now + step * 60000, quota: true, step };
+      dlog(`Spotify: cuota agotada (${BNAME[b]}) en ${path.split('?')[0]}. Vuelvo a probar en ${step} min.`);
+    } else {
+      const ra = Math.max(1, +(r.headers.get('Retry-After') || 0) || 5);
+      if (ra <= 5 && retry) { await sleep(ra * 1000); return api(path, opt, retry - 1); }
+      cool[b] = { until: now + ra * 1000, quota: false };
+      dlog(`Spotify pidió una pausa de ${waitTxt(ra)} en ${path.split('?')[0]}`);
+    }
+    store.set('cool2', cool); paintCool(); throw rateErr(b);
+  }
   if (!r.ok) { const e = new Error(j?.error?.message || ('Spotify ' + r.status)); e.status = r.status; e.reason = j?.error?.reason; dlog(`${(opt.method || 'GET')} ${path.split('?')[0]} → ${r.status} ${e.message}`); throw e; }
   return j;
+}
+/* caché de búsquedas del motor: la misma consulta no se repite en 24 h */
+let sc = store.get('scache', {});
+async function cachedSearch(q, offset = 0) {
+  const k = q + '|' + offset, hit = sc[k];
+  if (hit && Date.now() - hit.t < 24 * 3600e3) return hit.r;
+  const r = await api(`/search?type=track&limit=10${offset ? '&offset=' + offset : ''}&q=${encodeURIComponent(q)}`);
+  const slim = { tracks: { items: (r?.tracks?.items || []).filter(Boolean).map(t => ({ id: t.id, uri: t.uri, name: t.name, duration_ms: t.duration_ms, artists: (t.artists || []).map(a => ({ id: a.id, name: a.name })), album: { release_date: t.album?.release_date, images: (t.album?.images || []).slice(0, 2) } })) } };
+  sc[k] = { t: Date.now(), r: slim };
+  const ks = Object.keys(sc); if (ks.length > 250) ks.sort((a, b) => sc[a].t - sc[b].t).slice(0, ks.length - 250).forEach(x => delete sc[x]);
+  try { store.set('scache', sc); } catch {}
+  return slim;
 }
 /* ---------- Last.fm ---------- */
 async function lfm(method, params = {}) {
@@ -730,8 +776,21 @@ function makeCtx() {
   const take = t => { taken.add(t.id); takenKeys.add(tkey(t.artists[0], t.name)); recentA.push(norm(t.artists[0])); return t; };
   return { ok, take, artistNames };
 }
-const albCache = new Map();
-async function albumsOf(id) { const c = albCache.get(id); if (c && Date.now() - c.ts < 6 * 3600e3) return c.items; const r = await api(`/artists/${id}/albums?include_groups=album,single&limit=10`); const items = r?.items || []; albCache.set(id, { ts: Date.now(), items }); return items; }
+const albCache = store.get('albc', {});
+async function albumsOf(id) {
+  const c = albCache[id]; if (c && Date.now() - c.ts < 24 * 3600e3) return c.items;
+  const r = await api(`/artists/${id}/albums?include_groups=album,single&limit=10`);
+  const items = (r?.items || []).filter(Boolean).map(a => ({ id: a.id, uri: a.uri, name: a.name, album_type: a.album_type, release_date: a.release_date, images: (a.images || []).slice(0, 2) }));
+  albCache[id] = { ts: Date.now(), items }; const ks = Object.keys(albCache); if (ks.length > 200) ks.sort((a, b) => albCache[a].ts - albCache[b].ts).slice(0, ks.length - 200).forEach(x => delete albCache[x]);
+  try { store.set('albc', albCache); } catch {} return items;
+}
+const trkCache = store.get('trkc', {});
+async function albumTracks(id) {
+  const c = trkCache[id]; if (c && Date.now() - c.ts < 7 * 24 * 3600e3) return c.r;
+  const r = await api(`/albums/${id}/tracks?limit=20`); const slim = { items: (r?.items || []).filter(Boolean).map(t => ({ id: t.id, uri: t.uri, name: t.name, duration_ms: t.duration_ms, artists: (t.artists || []).map(a => ({ id: a.id, name: a.name })) })) };
+  trkCache[id] = { ts: Date.now(), r: slim }; const ks = Object.keys(trkCache); if (ks.length > 150) ks.sort((a, b) => trkCache[a].ts - trkCache[b].ts).slice(0, ks.length - 150).forEach(x => delete trkCache[x]);
+  try { store.set('trkc', trkCache); } catch {} return slim;
+}
 const parseDate = d => Date.parse(d.length === 4 ? d + '-01-01' : d.length === 7 ? d + '-01' : d);
 const ago = ms => { const d = Math.round(ms / DAY); return d <= 1 ? 'hoy o ayer' : d < 30 ? `hace ${d} días` : `hace ${Math.round(d / 30)} ${Math.round(d / 30) === 1 ? 'mes' : 'meses'}`; };
 
@@ -748,7 +807,7 @@ const engines = {
     const out = [], usedAl = new Set();
     for (const { al, ts, artist } of rels) {
       if (out.length >= n) break; if (usedAl.has(al.id)) continue; usedAl.add(al.id);
-      const tr = await api(`/albums/${al.id}/tracks?limit=20`).catch(e => { if (e.fatal) throw e; return null; });
+      const tr = await albumTracks(al.id).catch(e => { if (e.fatal) throw e; return null; });
       const cands = (tr?.items || []).map(t => trackLite(t, { album: al, meta: { src: 'nuevo', why: `${al.album_type === 'single' ? 'Sencillo' : 'Álbum'} nuevo de ${artist} · ${ago(Date.now() - ts)}`, ts } }));
       const t = cands.find(c => ctx.ok(c)); if (t) out.push(ctx.take(t));
     }
@@ -763,12 +822,12 @@ const engines = {
         (j?.similarartists?.artist || []).forEach(a => { const k = norm(a.name); if (ctx.artistNames.has(k)) return; const o = sim.get(k) || { name: a.name, w: 0, seed: s.name }; o.w += +a.match || 0.1; sim.set(k, o); });
         tick();
       });
-      const cand = shuffle([...sim.values()].filter(x => x.w > 0.15)).sort((a, b) => b.w - a.w + (Math.random() - 0.5) * 0.6).slice(0, n * 2);
+      const cand = shuffle([...sim.values()].filter(x => x.w > 0.15)).sort((a, b) => b.w - a.w + (Math.random() - 0.5) * 0.6).slice(0, Math.ceil(n * 0.8));
       await pool(cand, 3, async c => {
         if (out.length >= n) return;
-        const r = await api(`/search?type=track&limit=10&q=${encodeURIComponent(`artist:"${c.name}"`)}`);
-        const ts = (r?.tracks?.items || []).filter(t => t.artists.some(a => norm(a.name) === norm(c.name))).map(t => trackLite(t, { meta: { src: 'parecido', why: `Porque escuchas ${c.seed}` } }));
-        const t = shuffle(ts.slice(0, 6)).find(x => ctx.ok(x, { newArtist: true })); if (t && out.length < n) out.push(ctx.take(t));
+        const r = await cachedSearch(`artist:"${c.name}"`);
+        const ts = shuffle((r?.tracks?.items || []).filter(t => t.artists.some(a => norm(a.name) === norm(c.name))).slice(0, 6).map(t => trackLite(t, { meta: { src: 'parecido', why: `Porque escuchas ${c.seed}` } })));
+        let got = 0; for (const t of ts) { if (got >= 2 || out.length >= n) break; if (ctx.ok(t, { newArtist: true })) { out.push(ctx.take(t)); got++; } }
         tick();
       });
     }
@@ -794,10 +853,10 @@ async function searchMix(n, ctx, tick, genres, decades, src, why, newArtist) {
     tries++;
     const g = pick(genres), d = pick(decades), to = Math.min(d + 9, new Date().getFullYear());
     const q = `genre:"${g}" year:${d}-${to}`;
-    let r = await api(`/search?type=track&limit=10&offset=${Math.floor(Math.random() * 120)}&q=${encodeURIComponent(q)}`).catch(e => { if (e.fatal) throw e; return null; });
-    if (!r?.tracks?.items?.length) r = await api(`/search?type=track&limit=10&q=${encodeURIComponent(q)}`).catch(e => { if (e.fatal) throw e; return null; });
-    const ts = (r?.tracks?.items || []).map(t => trackLite(t, { meta: { src, why: why(g, d) } }));
-    const t = shuffle(ts).find(x => ctx.ok(x, { newArtist })); if (t) out.push(ctx.take(t));
+    let r = await cachedSearch(q, 10 * Math.floor(Math.random() * 6)).catch(e => { if (e.fatal) throw e; return null; });
+    if (!r?.tracks?.items?.length) r = await cachedSearch(q, 0).catch(e => { if (e.fatal) throw e; return null; });
+    const ts = shuffle((r?.tracks?.items || []).map(t => trackLite(t, { meta: { src, why: why(g, d) } })));
+    for (const t of ts) { if (out.length >= n || out.filter(x => x.why === why(g, d)).length >= 3) break; if (ctx.ok(t, { newArtist })) out.push(ctx.take(t)); }
     tick();
   }
   return out;
@@ -806,6 +865,7 @@ async function searchMix(n, ctx, tick, genres, decades, src, why, newArtist) {
 const KEYS = Object.keys(SRC);
 const SHORT = { nuevo: 'Nuevo', parecido: 'Parecido', epoca: 'Épocas', sorpresa: 'Comodín', conocidas: 'Favoritas' };
 const emptyPools = () => ({ nuevo: [], parecido: [], epoca: [], sorpresa: [], conocidas: [] });
+let rateHit = false;
 let pools = emptyPools(), filling = {}, ctx = null, qLock = Promise.resolve();
 const locked = fn => (qLock = qLock.then(fn, fn).catch(e => { if (e?.message) toast(e.message); }));
 const prog = (p, m) => { if (p != null) $('#bar').style.width = Math.round(p * 100) + '%'; if (m) $('#stage').textContent = m; };
@@ -822,7 +882,7 @@ function fill(k, n) {
   if (filling[k]) return filling[k];
   filling[k] = (async () => {
     try { const got = await engines[k](n, ctx, () => {}); pools[k].push(...got); }
-    catch (e) { if (e.fatal) throw e; console.warn(k, e); }
+    catch (e) { if (e.rate) { rateHit = true; return; } if (e.fatal) throw e; console.warn(k, e); }
     finally { filling[k] = null; }
   })();
   return filling[k];
@@ -835,7 +895,9 @@ async function nextBatch(n, prev) {
   const pref = KEYS.filter(k => cfg.mix[k] > 0).sort((a, b) => cfg.mix[b] - cfg.mix[a]);
   while (out.length < n) { const k = pref.find(k => pools[k].length); if (!k) break; out.push(pools[k].shift()); }
   if (out.length < Math.ceil(n / 2)) { await fill('epoca', n); while (out.length < n && pools.epoca.length) out.push(pools.epoca.shift()); }
-  setTimeout(() => { for (const k of pref) if (pools[k].length < 4) fill(k, 8).catch(() => {}); }, 50);
+  if (out.length < n && rateHit) { if (pools.conocidas.length < n) await fill('conocidas', n * 2); while (out.length < n && pools.conocidas.length) out.push(pools.conocidas.shift()); }
+  if (!out.length && rateHit && coolLeft('catalog') > 0) throw rateErr('catalog');
+  if (coolLeft('catalog') <= 0) setTimeout(() => { for (const k of pref) if (pools[k].length < 4) fill(k, 8).catch(() => {}); }, 50);
   return order(out, prev);
 }
 function order(list, prev) {
@@ -973,7 +1035,7 @@ function onTrack(i) {
 }
 let lastSync = 0;
 async function syncNow() {
-  if (demo || !tok || Date.now() < coolUntil) return;
+  if (demo || !tok || coolLeft('player') > 0) return;
   lastSync = Date.now();
   try {
     if (usingSdk()) { const st = await player.getCurrentState(); if (st) onTrack(fromSdk(st)); return; }
@@ -1259,7 +1321,7 @@ async function revelar() {
   }
   busy = true; searching(true); $('#go').disabled = true;
   try {
-    ctx = null; pools = emptyPools();
+    ctx = null; pools = emptyPools(); rateHit = false;
     (profile?.favs || []).forEach(t => seeCover(t.img));
     await ensureCtx(); paintStats();
     prog(0.7, 'Escogiendo las primeras canciones…');
@@ -1268,7 +1330,7 @@ async function revelar() {
     radio = { on: true, list: first, pos: 0 }; saveRadio();
     prog(0.9, 'Arrancando…');
     await startPlayback(0, 0);
-    prog(1, 'Sonando sin parar. Mueve la mezcla cuando quieras.');
+    prog(1, coolLeft('catalog') > 0 ? 'Sonando con lo que Vitral tenía guardado y tus favoritas: Spotify agotó por ahora la cuota de búsquedas.' : 'Sonando sin parar. Mueve la mezcla cuando quieras.');
   } catch (e) { prog(0, e.message); toast(e.message, 6000); if (e.fatal && !e.rate) go('cfg'); }
   finally { busy = false; $('#go').disabled = false; setTimeout(() => searching(false), 900); }
 }
@@ -1296,7 +1358,7 @@ async function loadDiscover(force) {
   if (demo) return paintDisc(DEMO_DISC);
   if (!tok) { box.innerHTML = '<p class="hint">Conecta Spotify para ver esto.</p>'; return; }
   const cache = store.get('disc', null);
-  if (!force && cache && Date.now() - cache.ts < 6 * 3600e3 && cache.rows?.length) return paintDisc(cache.rows);
+  if (!force && cache && Date.now() - cache.ts < 24 * 3600e3 && cache.rows?.length) return paintDisc(cache.rows);
   box.innerHTML = [1, 2].map(() => `<div class="row"><div class="rail">${'<div class="skel"></div>'.repeat(3)}</div></div>`).join('');
   const rows = [];
   try {
@@ -1551,7 +1613,8 @@ function paintStats() {
   $('#stA').textContent = profile ? profile.artistNames.length.toLocaleString('es') : '–';
   $('#stT').textContent = profile ? (new Set(profile.known)).size.toLocaleString('es') : '–';
   $('#stS').textContent = Object.values(served).filter(ts => now - ts < cool).length.toLocaleString('es');
-  $('#memInfo').textContent = profile && !profile.demo ? `Gustos leídos ${new Date(profile.ts).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })}. ${Object.keys(heard).length} canciones registradas mientras usas la app. ${bans.artists.length} artistas vetados.` : 'Aún no he leído tus gustos.';
+  const u = store.get('usage', null), uTxt = u && u.d === new Date().toDateString() ? ` Consultas de catálogo hoy: ${u.n}.` : '';
+  $('#memInfo').textContent = (profile && !profile.demo ? `Gustos leídos ${new Date(profile.ts).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })}. ${Object.keys(heard).length} canciones registradas mientras usas la app. ${bans.artists.length} artistas vetados.` : 'Aún no he leído tus gustos.') + uTxt;
 }
 function paintMix() {
   const sum = KEYS.reduce((s, k) => s + cfg.mix[k], 0) || 1;
@@ -1785,6 +1848,7 @@ $('#out').addEventListener('click', e => { const v = e.target.closest('button')?
 $('#trans').addEventListener('click', e => { const k = e.target.closest('button')?.dataset.t; if (!k) return; cfg.trans = k; saveCfg(); paintOut(); if (k === 'ninguna') volIn(0); });
 $('#fxVol').addEventListener('input', e => { cfg.fxVol = +e.target.value / 100; saveCfg(); });
 $('#trTest').addEventListener('click', trTest);
+$('#coolTry').addEventListener('click', probeCatalog);
 $('#fDevBtn').addEventListener('click', openDevices);
 $('#fHere').addEventListener('click', () => transferTo(sdkDev));
 $('#devClose').addEventListener('click', () => { $('#devs').hidden = true; });
@@ -1813,7 +1877,7 @@ async function start(d) {
   go(d?.tab || 'home');
   setInterval(tick, 500);
   setInterval(() => {
-    if (document.hidden || demo || !tok || Date.now() < coolUntil) return;
+    if (document.hidden || demo || !tok || coolLeft('player') > 0) return;
     const now = Date.now(), since = now - lastSync, left = pb.dur ? pb.dur - msNow() : Infinity;
     const due = since > 20000 || (pb.playing && left < 1200 && since > 3000) || (fullOpen && since > 10000) || (!pb.playing && radio.on && since > 12000);
     if (due && (radio.on || fullOpen || document.body.classList.contains('hasmini'))) syncNow();
