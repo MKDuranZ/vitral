@@ -171,6 +171,7 @@ select,input[type=text],input[type=number]{width:100%;font-size:16px;padding:11p
 <!-- ============ BUSCAR ============ -->
 <style>
 .sbox{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--red);padding:0 6px 0 12px;margin-top:16px}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .sbox input{flex:1;border:0;background:none;font-size:17px;min-height:52px;outline:none;padding:0}
 .sbox button{width:44px;height:44px;display:grid;place-items:center;color:var(--mute)}
 .recent{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -447,6 +448,13 @@ nav svg{width:24px;height:24px}
 </div></nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <style>
+#cool{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:54;max-width:624px;margin:0 auto;background:#1d1517;border:2px solid var(--c);padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+#cool[hidden]{display:none}
+#cool b{font:400 26px/1 "Pirata One",serif;color:var(--y);grid-row:span 2}
+#cool p{margin:0;font-size:13px}#cool small{color:var(--mute);font-size:12px}
+</style>
+<div id="cool" hidden role="status" aria-live="off"><p>Spotify pidió una pausa. Podrás buscar y revelar otra vez en</p><b id="coolT">0:00</b><small id="coolAt"></small></div>
+<style>
 .devrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .devrow #fDevBtn{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--y);font-weight:700;font-size:14px;text-align:left}
 .devrow #fHere{min-height:40px;padding:6px 14px;font-size:14px}
@@ -615,8 +623,23 @@ async function token() {
   try { return await tokenReq({ grant_type: 'refresh_token', refresh_token: tok.r, client_id: cfg.clientId }); }
   catch { tok = null; store.del('tok'); paintStatus(); const e = new Error('La sesión venció. Conecta Spotify otra vez.'); e.fatal = true; throw e; }
 }
-let coolUntil = 0;
+let coolUntil = 0; try { coolUntil = +JSON.parse(localStorage.getItem('vtr_cool') || '0') || 0; } catch {}
 const waitTxt = s => s < 90 ? `${s} s` : s < 5400 ? `${Math.ceil(s / 60)} min` : `${Math.round(s / 3600)} h`;
+let coolTimer = null, coolWas = false;
+function paintCool() {
+  const left = Math.ceil((coolUntil - Date.now()) / 1000), box = $('#cool');
+  if (left > 0) {
+    box.hidden = false; coolWas = true;
+    const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), sec = left % 60;
+    $('#coolT').textContent = (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
+    $('#coolAt').textContent = 'a las ' + new Date(coolUntil).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
+    if (!coolTimer) coolTimer = setInterval(paintCool, 1000);
+  } else {
+    box.hidden = true; clearInterval(coolTimer); coolTimer = null;
+    if (coolWas) { coolWas = false; try { localStorage.removeItem('vtr_cool'); } catch {} toast('Listo, ya puedes buscar y revelar otra vez.', 4000);
+      if (tab === 'find' && $('#q').value.trim().length > 1 && !lastRes) doSearch($('#q').value); if (tab === 'set') loadDiscover(true); }
+  }
+}
 function rateErr() { const s = Math.max(1, Math.ceil((coolUntil - Date.now()) / 1000)); const e = new Error(`Spotify pidió una pausa por demasiadas solicitudes. Vuelve a intentar en ${waitTxt(s)}.`); e.fatal = true; e.rate = true; return e; }
 async function api(path, opt = {}, retry = 1) {
   if (Date.now() < coolUntil) throw rateErr();
@@ -625,7 +648,7 @@ async function api(path, opt = {}, retry = 1) {
   if (r.status === 429) {
     const ra = Math.max(3, +(r.headers.get('Retry-After') || 10));
     if (ra <= 3 && retry) { await sleep(ra * 1000); return api(path, opt, retry - 1); }
-    coolUntil = Date.now() + ra * 1000; dlog(`Spotify pidió una pausa de ${waitTxt(ra)} (demasiadas solicitudes) en ${path.split('?')[0]}`);
+    coolUntil = Date.now() + ra * 1000; try { localStorage.setItem('vtr_cool', JSON.stringify(coolUntil)); } catch {} paintCool(); dlog(`Spotify pidió una pausa de ${waitTxt(ra)} (demasiadas solicitudes) en ${path.split('?')[0]}`);
     throw rateErr();
   }
   if (r.status === 401 && retry) { tok.e = 0; return api(path, opt, retry - 1); }
@@ -1376,7 +1399,7 @@ async function doSearch(q) {
     };
     sCache.set(q.toLowerCase(), lastRes); if (sCache.size > 40) sCache.delete(sCache.keys().next().value);
     paintSearch();
-  } catch (e) { $('#sOut').innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+  } catch (e) { lastRes = null; $('#sOut').innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
 }
 /* ---------- páginas: artista, álbum, playlist ---------- */
 let pageStack = [], pageFrom = 'find', pageTracks = [], pageCtx = null, skipPop = false, discoFilter = 'all', popularAll = false;
@@ -1778,7 +1801,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sync
 
 /* ---------- arranque ---------- */
 async function start(d) {
-  stripes(); paintMix(); paintGenres(); paintEras(); paintCfg();
+  paintCool(); stripes(); paintMix(); paintGenres(); paintEras(); paintCfg();
   try { await fetch('https://api.spotify.com/v1/', { mode: 'no-cors', cache: 'no-store' }); } catch { canNet = false; }
   if (!canNet && !tok) demo = true;
   if (!demo && radio.list.some(t => String(t.uri).startsWith('demo:'))) radio = { on: false, list: [], pos: -1 };

@@ -1,5 +1,5 @@
 // Guarda la interfaz para que abra rápido y sin señal. Las llamadas a Spotify y Last.fm nunca se guardan.
-const C = 'vitral-v10';
+const C = 'vitral-v11';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))); self.clients.claim(); });
