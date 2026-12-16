@@ -259,14 +259,14 @@ select,input[type=text],input[type=number]{width:100%;font-size:16px;padding:11p
 @keyframes sk{to{background-position:-200% 0}}
 </style>
 <div class="view" id="v-set">
-  <section><h2 id="setTitle">Sonando y lo que viene</h2><p class="hint" id="setSub">Todavía no hay nada sonando. Ve a Revelar.</p>
-  <div class="sumbar" id="sumbar"></div><div class="sumleg" id="sumleg"></div></section>
+  <section><h2 id="setTitle">Tu mezcla</h2><p class="hint">Lo que suena y lo que viene está en el reproductor: tócalo abajo y baja hasta "Lo que viene".</p>
+  <div hidden><p id="setSub"></p><div id="sumbar"></div><div id="sumleg"></div></div></section>
   <div class="acts">
     <button class="btn s" id="reshuf" disabled>Revolver lo que viene</button>
     <button class="btn s" id="savePl" disabled>Guardar 30 para Mix DJ</button>
   </div>
   <p class="djnote" id="djText">Las transiciones de DJ de verdad solo existen dentro de Spotify. "Guardar 30 para Mix DJ" crea una playlist con la mezcla actual; ábrela en Spotify y toca Mix → Auto.</p>
-  <ol class="list" id="list"></ol>
+  <ol class="list" id="list" hidden></ol>
 
   <section><h2>Descubrir</h2>
   <p class="hint">Lanzamientos de tus artistas y playlists armadas por otros oyentes para tus géneros y épocas. Toca una para ver qué tiene; suena solo si le das Reproducir.</p></section>
@@ -303,13 +303,13 @@ select,input[type=text],input[type=number]{width:100%;font-size:16px;padding:11p
   </section>
   <section>
     <h2>Dónde suena</h2>
-    <p class="hint">"En Vitral" reproduce dentro de esta app, sin abrir Spotify. "En la app de Spotify" la controla a distancia.</p>
-    <div class="seg" id="out"><button data-v="app">En Vitral</button><button data-v="spotify">En la app de Spotify</button></div>
+    <p class="hint">Vitral no reproduce por dentro: maneja tu app de Spotify, la del celular o la del computador. Para cambiar de dispositivo, toca el botón de arriba a la derecha en el reproductor.</p>
+    <div id="out" hidden></div>
     <p class="note" id="outInfo"></p>
   </section>
   <section>
     <h2>Transiciones</h2>
-    <p class="hint">Las hace Vitral, no Spotify: baja y sube el volumen de la música y le pone encima efectos que genera la app. El volumen solo se controla en modo "En Vitral"; con la app de Spotify suenan solo los efectos.</p>
+    <p class="hint">Son efectos que genera Vitral y suenan encima de la música al final de cada canción. Como la música sale de la app de Spotify, Vitral no puede bajarle el volumen: solo pone los efectos, y solo si Vitral está abierta.</p>
     <div class="chips" id="trans"></div>
     <label class="field" style="margin-top:12px"><span class="lab">Volumen de los efectos</span><input type="range" id="fxVol" min="0" max="100" step="5" style="accent-color:var(--red);width:100%;height:28px"></label>
     <button class="btn s" id="trTest" style="width:100%">Probar transición</button>
@@ -421,10 +421,10 @@ body.hasmini #mini{display:block}
       <button id="fNext" aria-label="Siguiente"><svg width="26" height="26" viewBox="0 0 20 20"><path d="M14 3h2v14h-2zM3 3l10 7-10 7z" fill="currentColor"/></svg></button>
       <button class="sm" id="fShuf" aria-label="Revolver lo que viene"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
     </div>
-    <div class="devrow"><button id="fDevBtn" aria-label="Elegir dónde suena"><svg width="20" height="20" viewBox="0 0 24 24"><rect x="2" y="4" width="13" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 18h7" stroke="currentColor" stroke-width="2"/><rect x="17" y="6" width="5" height="13" rx="1" fill="none" stroke="var(--red)" stroke-width="2"/></svg><span id="fDevName">Elegir dispositivo</span></button>
+    <div class="devrow" hidden style="display:none"><button id="fDevBtn" aria-label="Elegir dónde suena"><svg width="20" height="20" viewBox="0 0 24 24"><rect x="2" y="4" width="13" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 18h7" stroke="currentColor" stroke-width="2"/><rect x="17" y="6" width="5" height="13" rx="1" fill="none" stroke="var(--red)" stroke-width="2"/></svg><span id="fDevName">Elegir dispositivo</span></button>
       <button class="btn y" id="fHere" hidden>Pasar aquí</button></div>
     <p class="live" id="fLive"></p>
-    <div class="nexthead"><h3>Lo que viene</h3><button id="fToSet">Ver todo</button></div>
+    <div class="nexthead"><h3>Lo que viene</h3><button id="fToSet" hidden>Ver todo</button></div>
     <ol class="list" id="fNextList"></ol>
     <p class="note" id="fDev"></p>
   </div>
@@ -465,7 +465,7 @@ nav svg{width:24px;height:24px}
 <div id="devs" hidden role="dialog" aria-label="Dónde suena">
   <div class="sheet">
     <h3>Dónde suena</h3>
-    <p class="note">Spotify solo deja sonar en un dispositivo a la vez. Aquí salen los Vitral abiertos con tu cuenta y tus apps de Spotify.</p>
+    <p class="note">Spotify suena en un dispositivo a la vez. Aquí salen tus apps de Spotify abiertas (celular, computador, parlantes). Si falta una, ábrela un momento y toca Actualizar.</p>
     <ol id="devList"></ol>
     <div class="row2"><button class="btn s" id="devRefresh">Actualizar</button><button class="btn p" id="devClose">Listo</button></div>
   </div>
@@ -528,6 +528,7 @@ const defCfg = { clientId: 'd13b4210879e4ad6a4b7d13a7bf9585a', lfmUser: '', lfmK
   mix: { nuevo: 30, parecido: 30, epoca: 20, sorpresa: 10, conocidas: 10 },
   genres: ['rock','reggaeton','pop','hip hop','salsa'], eraFrom: 1970, eraTo: 2020 };
 const cfg = Object.assign({}, defCfg, store.get('cfg', {}));
+cfg.out = 'spotify'; if (cfg.trans === 'fundido') cfg.trans = 'barrido';
 if (!cfg.clientId) cfg.clientId = defCfg.clientId;
 cfg.mix = Object.assign({}, defCfg.mix, cfg.mix);
 if (cfg.fade === false && !store.get('cfg', {}).trans) cfg.trans = 'ninguna';
@@ -614,10 +615,19 @@ async function token() {
   try { return await tokenReq({ grant_type: 'refresh_token', refresh_token: tok.r, client_id: cfg.clientId }); }
   catch { tok = null; store.del('tok'); paintStatus(); const e = new Error('La sesión venció. Conecta Spotify otra vez.'); e.fatal = true; throw e; }
 }
+let coolUntil = 0;
+const waitTxt = s => s < 90 ? `${s} s` : s < 5400 ? `${Math.ceil(s / 60)} min` : `${Math.round(s / 3600)} h`;
+function rateErr() { const s = Math.max(1, Math.ceil((coolUntil - Date.now()) / 1000)); const e = new Error(`Spotify pidió una pausa por demasiadas solicitudes. Vuelve a intentar en ${waitTxt(s)}.`); e.fatal = true; e.rate = true; return e; }
 async function api(path, opt = {}, retry = 1) {
+  if (Date.now() < coolUntil) throw rateErr();
   const t = await token();
   const r = await fetch('https://api.spotify.com/v1' + path, { ...opt, headers: { Authorization: 'Bearer ' + t, ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
-  if (r.status === 429 && retry) { await sleep(Math.min(+(r.headers.get('Retry-After') || 2), 10) * 1000); return api(path, opt, retry - 1); }
+  if (r.status === 429) {
+    const ra = Math.max(3, +(r.headers.get('Retry-After') || 10));
+    if (ra <= 3 && retry) { await sleep(ra * 1000); return api(path, opt, retry - 1); }
+    coolUntil = Date.now() + ra * 1000; dlog(`Spotify pidió una pausa de ${waitTxt(ra)} (demasiadas solicitudes) en ${path.split('?')[0]}`);
+    throw rateErr();
+  }
   if (r.status === 401 && retry) { tok.e = 0; return api(path, opt, retry - 1); }
   const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch {}
   if (!r.ok) { const e = new Error(j?.error?.message || ('Spotify ' + r.status)); e.status = r.status; e.reason = j?.error?.reason; dlog(`${(opt.method || 'GET')} ${path.split('?')[0]} → ${r.status} ${e.message}`); throw e; }
@@ -659,7 +669,7 @@ async function buildProfile(progress) {
   for (let i = 0; i < 6; i++) { const f = await tryApi('/me/following?type=artist&limit=50' + (after ? '&after=' + after : '')); const it = f?.artists?.items || []; followed.push(...it); after = f?.artists?.cursors?.after; if (!after || !it.length) break; }
   followed.forEach(a => addA(a, 0.6));
   progress(0.25, 'Contando tus canciones guardadas…');
-  for (let off = 0; off < 600; off += 50) { const s = await tryApi(`/me/tracks?limit=50&offset=${off}`); (s?.items || []).forEach(it => addT(it.track)); if (!s?.next) break; }
+  for (let off = 0; off < 200; off += 50) { const s = await tryApi(`/me/tracks?limit=50&offset=${off}`); (s?.items || []).forEach(it => addT(it.track)); if (!s?.next) break; }
   if (cfg.lfmKey && cfg.lfmUser) {
     progress(0.3, 'Sumando tu historial de Last.fm…');
     try {
@@ -697,6 +707,8 @@ function makeCtx() {
   const take = t => { taken.add(t.id); takenKeys.add(tkey(t.artists[0], t.name)); recentA.push(norm(t.artists[0])); return t; };
   return { ok, take, artistNames };
 }
+const albCache = new Map();
+async function albumsOf(id) { const c = albCache.get(id); if (c && Date.now() - c.ts < 6 * 3600e3) return c.items; const r = await api(`/artists/${id}/albums?include_groups=album,single&limit=10`); const items = r?.items || []; albCache.set(id, { ts: Date.now(), items }); return items; }
 const parseDate = d => Date.parse(d.length === 4 ? d + '-01-01' : d.length === 7 ? d + '-01' : d);
 const ago = ms => { const d = Math.round(ms / DAY); return d <= 1 ? 'hoy o ayer' : d < 30 ? `hace ${d} días` : `hace ${Math.round(d / 30)} ${Math.round(d / 30) === 1 ? 'mes' : 'meses'}`; };
 
@@ -704,10 +716,9 @@ const engines = {
   async nuevo(n, ctx, tick) {
     const seen = new Set(), pool0 = [];
     [...profile.followed, ...profile.artists.slice(0, 40)].forEach(a => { if (!seen.has(a.id)) { seen.add(a.id); pool0.push(a); } });
-    const artistsPick = shuffle(pool0).slice(0, 28), horizon = Date.now() - 150 * DAY, rels = [];
+    const artistsPick = shuffle(pool0).slice(0, 12), horizon = Date.now() - 150 * DAY, rels = [];
     await pool(artistsPick, 3, async a => {
-      const r = await api(`/artists/${a.id}/albums?include_groups=album,single&limit=10`);
-      (r?.items || []).forEach(al => { const ts = parseDate(al.release_date || '1900'); if (ts >= horizon) rels.push({ al, ts, artist: a.name }); });
+      (await albumsOf(a.id)).forEach(al => { const ts = parseDate(al.release_date || '1900'); if (ts >= horizon) rels.push({ al, ts, artist: a.name }); });
       tick();
     });
     rels.sort((x, y) => y.ts - x.ts);
@@ -756,7 +767,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 async function searchMix(n, ctx, tick, genres, decades, src, why, newArtist) {
   const out = []; if (!genres.length || !decades.length) return out;
   let tries = 0;
-  while (out.length < n && tries < n * 3) {
+  while (out.length < n && tries < n * 2) {
     tries++;
     const g = pick(genres), d = pick(decades), to = Math.min(d + 9, new Date().getFullYear());
     const q = `genre:"${g}" year:${d}-${to}`;
@@ -937,15 +948,17 @@ function onTrack(i) {
   }
   media(nowTrack, pb.playing); paintPlayer();
 }
+let lastSync = 0;
 async function syncNow() {
-  if (demo || !tok) return;
+  if (demo || !tok || Date.now() < coolUntil) return;
+  lastSync = Date.now();
   try {
     if (usingSdk()) { const st = await player.getCurrentState(); if (st) onTrack(fromSdk(st)); return; }
     const s = await api('/me/player?additional_types=track');
     if (s?.shuffle_state && radio.on) { noShuffle(s.device?.id); if (!shuffleWarned) { shuffleWarned = true; toast('Apagué el aleatorio de Spotify: Vitral ya revuelve a su manera y el aleatorio le desordenaba la cola.', 6000); dlog('Aleatorio de Spotify estaba activado; lo apagué.'); } }
     if (s?.item) onTrack({ uri: s.item.linked_from?.uri || s.item.uri, id: s.item.id, name: s.item.name, artists: s.item.artists.map(a => a.name), img: (s.item.album?.images || [])[0]?.url || '', playing: s.is_playing, ms: s.progress_ms, dur: s.item.duration_ms, dev: s.device?.name || '', devId: s.device?.id || '', devType: s.device?.type || '', cx: s.context?.uri || '' });
     else if (pb.playing) { pb.playing = false; paintPlayer(); }
-  } catch (e) { if (e.fatal) toast(e.message); }
+  } catch (e) { if (e.fatal && !e.rate) toast(e.message); }
 }
 const msNow = () => Math.min(pb.dur || Infinity, pb.ms + (pb.playing ? Date.now() - pb.at : 0));
 const fmt = ms => { ms = Math.max(0, ms || 0) / 1000; return Math.floor(ms / 60) + ':' + String(Math.floor(ms % 60)).padStart(2, '0'); };
@@ -1014,7 +1027,7 @@ function fxScratch() {
 }
 function volIn(ms) { if (!canVol()) return; fadeId++; if (!ms) { vol = 0.9; player.setVolume(vol).catch(() => {}); return; } fadeTo(0.9, ms); }
 function volDip(to, ms) { if (canVol()) fadeTo(to, ms); }
-const TRN = { fundido: 'Fundido', barrido: 'Barrido', impacto: 'Impacto', vinilo: 'Vinilo', mixta: 'Mixta', ninguna: 'Corte seco' };
+const TRN = { barrido: 'Barrido', impacto: 'Impacto', vinilo: 'Vinilo', mixta: 'Mixta', ninguna: 'Corte seco' };
 const TR = {
   fundido: { lead: 4.2, out: () => volDip(0.12, 3800), in: () => { if (canVol()) { vol = 0.15; player.setVolume(vol).catch(() => {}); } volIn(1800); } },
   barrido: { lead: 3.6, out: () => { fxRiser(3.4); volDip(0.08, 3300); }, in: () => { fxImpact(); volIn(250); } },
@@ -1022,7 +1035,7 @@ const TR = {
   vinilo: { lead: 2.4, out: () => { fxScratch(); fxCrackle(2.6); volDip(0.1, 1900); }, in: () => { fxCrackle(1.4); volIn(1200); } },
   ninguna: { lead: 0, out: () => {}, in: () => volIn(0) }
 };
-function trKind(uri) { if (cfg.trans !== 'mixta') return TR[cfg.trans] ? cfg.trans : 'barrido'; const ks = ['fundido', 'barrido', 'impacto', 'vinilo']; return ks[hash(uri) % 4]; }
+function trKind(uri) { if (cfg.trans !== 'mixta') return TR[cfg.trans] ? cfg.trans : 'barrido'; const ks = ['barrido', 'impacto', 'vinilo']; return ks[hash(uri) % 3]; }
 function trIn(ms) {
   const k = trPending; trPending = null;
   if (k && (ms || 0) < 5000) TR[k].in();
@@ -1039,7 +1052,7 @@ const MYNAME = 'Vitral · ' + (/Android|iPhone|iPad|Mobile/i.test(navigator.user
 let actDev = null;
 let player = null, sdkDev = null, sdkState = null, sdkFail = '', sdkLoading = false;
 const usingSdk = () => !!(player && sdkDev && sdkState);
-const NEED = ['streaming', 'playlist-read-private'];
+const NEED = ['playlist-read-private'];
 const missingScope = () => tok && NEED.some(x => !String(tok.s || '').includes(x));
 function fromSdk(st) {
   const c = st.track_window.current_track;
@@ -1163,8 +1176,7 @@ async function openDevices() {
   try {
     const d = await api('/me/player/devices'); const ds = d?.devices || [];
     const mine = ds.some(x => x.id === sdkDev);
-    const rows = ds.map(x => ({ id: x.id, name: x.id === sdkDev ? `${x.name} (este)` : x.name, type: x.type, active: x.is_active, sub: x.id === sdkDev ? 'Este dispositivo, dentro de Vitral' : /^Vitral/.test(x.name) ? 'Vitral abierto en otro dispositivo' : x.type === 'Smartphone' ? 'App de Spotify' : 'Spotify', dis: x.is_restricted }));
-    if (!mine) rows.unshift({ id: '', name: MYNAME + ' (este)', type: /Celular/.test(MYNAME) ? 'Smartphone' : 'Computer', sub: cfg.out === 'spotify' ? 'Apagado: en Ajustes está "En la app de Spotify"' : sdkFail ? 'Este navegador no puede reproducir Spotify por dentro' : 'Cargando el reproductor…', dis: true });
+    const rows = ds.filter(x => !/^Vitral/.test(x.name)).map(x => ({ id: x.id, name: x.id === sdkDev ? `${x.name} (este)` : x.name, type: x.type, active: x.is_active, sub: x.id === sdkDev ? 'Este dispositivo, dentro de Vitral' : /^Vitral/.test(x.name) ? 'Vitral abierto en otro dispositivo' : x.type === 'Smartphone' ? 'App de Spotify' : 'Spotify', dis: x.is_restricted }));
     $('#devList').innerHTML = rows.length ? rows.map(x => `<li><button data-dev="${esc(x.id)}" aria-current="${!!x.active}" ${x.dis ? 'disabled' : ''}><svg width="28" height="28" viewBox="0 0 24 24">${devIcon(x.type)}</svg><span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></span>${x.active ? '<span class="on">Sonando</span>' : ''}</button></li>`).join('')
       : '<li class="note">No veo dispositivos. Abre Vitral o Spotify en el dispositivo donde quieras escuchar y toca Actualizar.</li>';
   } catch (e) { $('#devList').innerHTML = `<li class="note">${esc(e.message)}</li>`; }
@@ -1220,7 +1232,7 @@ async function revelar() {
   if (!tok) { go('cfg'); return toast('Primero conecta Spotify (o toca Probar demo).'); }
   if (radio.on && radio.list.length) {
     if (!pb.playing) return ctlPlay();
-    searching(true); return locked(async () => { await applyMix('Revolví lo que viene'); setTimeout(() => searching(false), 1200); });
+    searching(true); return locked(async () => { try { await applyMix('Revolví lo que viene'); } finally { setTimeout(() => searching(false), 900); } });
   }
   busy = true; searching(true); $('#go').disabled = true;
   try {
@@ -1228,13 +1240,13 @@ async function revelar() {
     (profile?.favs || []).forEach(t => seeCover(t.img));
     await ensureCtx(); paintStats();
     prog(0.7, 'Escogiendo las primeras canciones…');
-    const first = await nextBatch(8, null);
+    const first = await Promise.race([nextBatch(8, null), sleep(45000).then(() => { throw new Error('Spotify está respondiendo muy lento. Intenta otra vez en un momento.'); })]);
     if (!first.length) throw new Error('No encontré canciones con esta mezcla. Prueba otros géneros o sube "Viaje en el tiempo".');
     radio = { on: true, list: first, pos: 0 }; saveRadio();
     prog(0.9, 'Arrancando…');
     await startPlayback(0, 0);
     prog(1, 'Sonando sin parar. Mueve la mezcla cuando quieras.');
-  } catch (e) { prog(0, e.message); toast(e.message, 5000); if (e.fatal) go('cfg'); }
+  } catch (e) { prog(0, e.message); toast(e.message, 6000); if (e.fatal && !e.rate) go('cfg'); }
   finally { busy = false; $('#go').disabled = false; setTimeout(() => searching(false), 900); }
 }
 async function savePlaylist() {
@@ -1270,8 +1282,7 @@ async function loadDiscover(force) {
     [...profile.followed, ...profile.artists.slice(0, 30)].forEach(a => { if (!seen.has(a.id)) { seen.add(a.id); arts.push(a); } });
     const horizon = Date.now() - 120 * DAY, rel = [];
     await pool(shuffle(arts).slice(0, 20), 3, async a => {
-      const r = await api(`/artists/${a.id}/albums?include_groups=album,single&limit=10`);
-      (r?.items || []).forEach(al => { const ts = parseDate(al.release_date || '1900'); if (ts >= horizon) rel.push({ ts, uri: al.uri, name: al.name, sub: `${a.name} · ${ago(Date.now() - ts)}`, img: (al.images || [])[1]?.url || (al.images || [])[0]?.url || '' }); });
+      (await albumsOf(a.id)).forEach(al => { const ts = parseDate(al.release_date || '1900'); if (ts >= horizon) rel.push({ ts, uri: al.uri, name: al.name, sub: `${a.name} · ${ago(Date.now() - ts)}`, img: (al.images || [])[1]?.url || (al.images || [])[0]?.url || '' }); });
     });
     const ru = new Set(); const relU = rel.sort((x, y) => y.ts - x.ts).filter(x => !ru.has(x.uri) && ru.add(x.uri)).slice(0, 15);
     if (relU.length) rows.push({ title: 'Lanzamientos de tus artistas', items: relU });
@@ -1342,9 +1353,12 @@ function paintSearch() {
     + (tracks.length ? `<div class="row"><h3>Canciones</h3><ol class="slist">${tracks.map(t => srow(t)).join('')}</ol></div>` : '')
     + (albums.length ? `<div class="row"><h3>Álbumes</h3><div class="rail">${albums.map(al => `<button class="card" data-album="${esc(al.id)}"><div class="im"><img src="${esc(al.img || cover(al.id))}" alt="" loading="lazy"></div><div class="n">${esc(al.name)}</div><div class="s">${esc(al.sub)}</div></button>`).join('')}</div></div>` : '');
 }
+const sCache = new Map();
 async function doSearch(q) {
   q = q.trim(); lastQ = q; $('#qClr').hidden = !q;
   if (!q) { lastRes = null; paintSearch(); return; }
+  if (q.length < 2) return;
+  if (sCache.has(q.toLowerCase())) { lastRes = sCache.get(q.toLowerCase()); return paintSearch(); }
   if (demo) {
     const ql = norm(q), tr = DEMO.filter(t => norm(t.name + ' ' + t.artists[0]).includes(ql));
     lastRes = { tracks: tr, artists: [...new Set(DEMO.filter(t => norm(t.artists[0]).includes(ql)).map(t => t.artists[0]))].map(n => ({ id: 'demo-a-' + n, name: n, img: '' })), albums: [] };
@@ -1360,6 +1374,7 @@ async function doSearch(q) {
       artists: (r?.artists?.items || []).filter(Boolean).map(a => ({ id: a.id, name: a.name, img: (a.images || [])[1]?.url || (a.images || [])[0]?.url || '' })),
       albums: (r?.albums?.items || []).filter(Boolean).map(al => ({ id: al.id, uri: al.uri, name: al.name, year: String(al.release_date || '').slice(0, 4), sub: (al.artists || []).map(x => x.name).join(', ') + ' · ' + String(al.release_date || '').slice(0, 4), img: (al.images || [])[1]?.url || (al.images || [])[0]?.url || '' }))
     };
+    sCache.set(q.toLowerCase(), lastRes); if (sCache.size > 40) sCache.delete(sCache.keys().next().value);
     paintSearch();
   } catch (e) { $('#sOut').innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
 }
@@ -1394,7 +1409,7 @@ function discoHtml(albums) {
 }
 async function artistAlbums(id) {
   const raw = [];
-  for (let off = 0; off < 80; off += 10) {
+  for (let off = 0; off < 40; off += 10) {
     const r = await api(`/artists/${id}/albums?include_groups=album,single,compilation&limit=10&offset=${off}`).catch(e => { if (e.fatal) throw e; return null; });
     const it = r?.items || []; raw.push(...it); if (!r?.next || it.length < 10) break;
   }
@@ -1496,7 +1511,7 @@ $('#sOut').addEventListener('click', e => {
   const a = e.target.closest('[data-artist]'); if (a) { addRecent(lastQ); return openPage({ type: 'artist', id: a.dataset.artist, name: a.dataset.name, img: a.dataset.img }); }
   const al = e.target.closest('[data-album]'); if (al) { addRecent(lastQ); return openPage({ type: 'album', ...albMap.get(al.dataset.album) }); }
 });
-$('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => doSearch(e.target.value), 380); $('#qClr').hidden = !e.target.value; });
+$('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => doSearch(e.target.value), 750); $('#qClr').hidden = !e.target.value; });
 $('#sForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(qT); doSearch($('#q').value); addRecent($('#q').value); $('#q').blur(); });
 $('#qClr').addEventListener('click', () => { $('#q').value = ''; doSearch(''); $('#q').focus(); });
 $('#sRecent').addEventListener('click', e => { const r = e.target.closest('[data-r]'); if (!r) return; $('#q').value = r.dataset.r; doSearch(r.dataset.r); });
@@ -1565,14 +1580,14 @@ function paintPlayer() {
   $('#fHere').hidden = !(away && sdkDev);
   const onSpot = !demo && actDev && actDev.id !== sdkDev && !/^Vitral/.test(actDev.name || '');
   onSpotify = !!onSpot;
-  $('#fSpot').classList.toggle('on', onSpotify); $('#fSpotT').innerHTML = onSpotify ? 'En Spotify ✓<br><small style="font-weight:500">Toca para volver</small>' : 'Sonar en Spotify';
+  $('#fSpot').classList.toggle('on', onSpotify); $('#fSpotT').innerHTML = onSpotify ? `En Spotify ✓<br><small style="font-weight:500">${esc(actDev.name || '')}</small>` : 'Elegir Spotify';
   $('#fSpot').setAttribute('aria-label', onSpotify ? 'Volver a sonar dentro de Vitral' : 'Manejar y sonar en la app de Spotify');
   $('#fT').textContent = t.name; $('#fA').textContent = t.artists.join(', ') + (t.year ? ' · ' + t.year : '');
   const S = SRC[t.src] || XSRC[t.src];
   if (S) { $('#fWhy').hidden = false; $('#fWhy').textContent = t.why || S.name; $('#fWhy').style.background = S.col; } else $('#fWhy').hidden = true;
   $('#fDev').textContent = demo ? 'Datos de ejemplo.' : '';
   paintFullHead();
-  const nx = upcoming().slice(0, 3);
+  const nx = upcoming().slice(0, 40);
   $('#fNextList').innerHTML = nx.length ? nx.map((x, k) => rowHtml(x, radio.pos + 1 + k, 'next')).join('') : '<li class="empty">Vitral está buscando más…</li>';
   tick();
 }
@@ -1604,16 +1619,10 @@ function paintOut() {
   $('#trans').innerHTML = Object.entries(TRN).map(([k, n]) => `<button data-t="${k}" aria-pressed="${cfg.trans === k}">${n}</button>`).join('');
   $('#fxVol').value = Math.round(fxG() * 100);
   const broken = store.get('sdkBroken', null);
-  const msg = cfg.out === 'spotify' ? (broken ? 'En este celular el reproductor interno falló (el navegador no pasa la protección de audio de Spotify), así que Vitral usa tu app de Spotify. Puedes intentar otra vez con "En Vitral".' : 'Vitral manda la música a tu app de Spotify (tiene que haber estado abierta hace poco).')
-    : demo || !tok ? 'Se activa cuando conectes Spotify.'
-    : sdkFail === 'scope' ? 'Falta un permiso nuevo. Toca "Reconectar Spotify" arriba una vez.'
-    : sdkDev ? 'Reproductor interno listo: la música suena dentro de Vitral.'
-    : sdkFail === 'account_error' ? 'Spotify dice que esta cuenta no puede usar el reproductor interno (necesita Premium completo). Usaré la app de Spotify.'
-    : sdkFail ? 'Este navegador no dejó arrancar el reproductor interno. Mientras tanto usaré la app de Spotify. Prueba con Chrome actualizado.'
-    : 'Cargando el reproductor interno…';
+  const msg = demo || !tok ? 'Se activa cuando conectes Spotify.' : 'Vitral maneja tu app de Spotify. Si no aparece ningún dispositivo, abre Spotify un momento en el celular o el computador.';
   $('#outInfo').textContent = msg;
   $('#cfgWarn').textContent = !canNet ? 'Esta vista previa no puede conectarse a internet: aquí solo funciona la demo. Ábrela en mkduranz.github.io/vitral.'
-    : missingScope() ? 'Vitral necesita un permiso nuevo (para tus playlists y el reproductor interno). Toca Reconectar Spotify una vez.'
+    : missingScope() ? 'Vitral necesita un permiso nuevo para leer tus playlists. Toca Reconectar Spotify una vez.'
     : tok ? 'Conectado. Si algo falla, reconecta.' : 'Toca conectar y acepta en Spotify. Solo una vez.';
 }
 function paintCfg() {
@@ -1725,7 +1734,7 @@ $('#mPlay').addEventListener('click', ctlPlay);
 $('#mNext').addEventListener('click', () => ctlSkip(1));
 $('#fClose').addEventListener('click', () => closeFull());
 $('#fToSet').addEventListener('click', () => { closeFull(); go('set'); });
-$('#fSpot').addEventListener('click', () => onSpotify ? goVitral() : goSpotify());
+$('#fSpot').addEventListener('click', () => onSpotify ? openDevices() : goSpotify());
 { let lastY = scrollY; const hd = document.querySelector('header');
   addEventListener('scroll', () => { const y = scrollY; if (y > lastY + 6 && y > 90) hd.classList.add('hid'); else if (y < lastY - 6 || y < 40) hd.classList.remove('hid'); lastY = y; }, { passive: true }); }
 { const f = $('#full'); let y0 = 0, x0 = 0, dy = 0, on = false, lock = null, pid = null;
@@ -1780,7 +1789,12 @@ async function start(d) {
   loadSDK();
   go(d?.tab || 'home');
   setInterval(tick, 500);
-  setInterval(() => { if (document.hidden || demo || !tok) return; if (usingSdk() || radio.on || fullOpen || document.body.classList.contains('hasmini')) syncNow(); }, 4000);
+  setInterval(() => {
+    if (document.hidden || demo || !tok || Date.now() < coolUntil) return;
+    const now = Date.now(), since = now - lastSync, left = pb.dur ? pb.dur - msNow() : Infinity;
+    const due = since > 20000 || (pb.playing && left < 1200 && since > 3000) || (fullOpen && since > 10000) || (!pb.playing && radio.on && since > 12000);
+    if (due && (radio.on || fullOpen || document.body.classList.contains('hasmini'))) syncNow();
+  }, 1000);
   if ('serviceWorker' in navigator && location.protocol === 'https:' && canNet) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {} }
   if (!demo && tok) syncNow();
 }
