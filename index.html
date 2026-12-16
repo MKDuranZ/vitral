@@ -334,10 +334,11 @@ const GENRES = ['rock','reggaeton','pop','hip hop','salsa','vallenato','electron
 const DECADES = [1950,1960,1970,1980,1990,2000,2010,2020];
 
 /* ---------- estado ---------- */
-const defCfg = { clientId: '', lfmUser: '', lfmKey: '', cooldown: 30, size: 30, out: 'app',
+const defCfg = { clientId: 'd13b4210879e4ad6a4b7d13a7bf9585a', lfmUser: '', lfmKey: '', cooldown: 30, size: 30, out: 'app',
   mix: { nuevo: 30, parecido: 30, epoca: 20, sorpresa: 10, conocidas: 10 },
   genres: ['rock','reggaeton','pop','hip hop','salsa'], eraFrom: 1970, eraTo: 2020 };
 const cfg = Object.assign({}, defCfg, store.get('cfg', {}));
+if (!cfg.clientId) cfg.clientId = defCfg.clientId;
 cfg.mix = Object.assign({}, defCfg.mix, cfg.mix);
 const saveCfg = () => store.set('cfg', cfg);
 let tok = store.get('tok', null);
