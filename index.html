@@ -35,7 +35,8 @@ button{cursor:pointer;border:0;background:none}
 <body>
 
 <style>
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:env(safe-area-inset-top)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:env(safe-area-inset-top);transition:transform .28s ease}
+header.hid{transform:translateY(-100%)}
 header .wrap{display:flex;align-items:center;gap:10px;padding-block:8px}
 header h1{font:400 34px/1 UnifrakturMaguntia,serif;color:var(--ink);flex:1}
 header h1 small{font:400 15px "Pirata One",serif;color:var(--mute);display:block;margin-top:4px;letter-spacing:.02em}
@@ -53,9 +54,22 @@ header .gl{height:4px}
 <style>
 .hero{position:relative;width:min(100%,calc(64vh * .909));aspect-ratio:400/440;margin:14px auto 8px}
 .hero>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-#stripes{animation:sl 3s steps(9) infinite}
+.stripes{animation:sl 3s steps(9) infinite}
 @keyframes sl{to{transform:translateX(-400px)}}
-.hero.busy #stripes{animation-duration:.7s}
+.hero.busy .stripes{animation-duration:.6s}
+.hero.busy .ring{animation-duration:1.4s!important}
+.door{transition:transform 1.2s cubic-bezier(.7,0,.2,1),opacity 1.2s}
+.hero.open .door.l{transform:translateX(-240px);opacity:0}
+.hero.open .door.r{transform:translateX(240px);opacity:0}
+#frame,#vigR,#ringbg{transition:opacity 1s}
+.hero.open #frame{opacity:.15}.hero.open #vigR{opacity:0}.hero.open #ringbg{opacity:.2}
+#hcov{opacity:0;transition:opacity 1.2s .35s}
+.hero.open #hcov{opacity:1}
+#hcov.swap{animation:hsw .9s ease}
+@keyframes hsw{from{opacity:.15}to{opacity:1}}
+.hero.open .cta{background:rgba(13,11,12,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#fly image{transform-box:fill-box;transform-origin:center;animation:fly 1.9s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes fly{0%{opacity:0;transform:translate(var(--fx),var(--fy)) scale(.3) rotate(var(--fr))}22%{opacity:1}72%{opacity:1;transform:none}100%{opacity:0;transform:scale(1.18)}}
 .ring{transform-origin:200px 258px;animation:rt 50s linear infinite}
 .hero.busy .ring{animation-duration:5s}
 @keyframes rt{to{transform:rotate(360deg)}}
@@ -98,13 +112,19 @@ select,input[type=text],input[type=number]{width:100%;font-size:16px;padding:11p
         <clipPath id="win"><path d="M40 440V170Q40 40 200 6Q360 40 360 170V440Z"/></clipPath>
         <radialGradient id="vig" cx="50%" cy="58%" r="55%"><stop offset="40%" stop-color="#0d0b0c" stop-opacity=".1"/><stop offset="100%" stop-color="#0d0b0c" stop-opacity=".75"/></radialGradient>
         <path id="rp" d="M200 258m-104 0a104 104 0 1 1 208 0a104 104 0 1 1-208 0"/>
+        <clipPath id="hl"><rect x="0" y="0" width="200" height="440"/></clipPath>
+        <clipPath id="hr"><rect x="200" y="0" width="200" height="440"/></clipPath>
+        <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>
+        <mask id="feather" maskUnits="userSpaceOnUse" x="20" y="78" width="360" height="360"><rect x="20" y="78" width="360" height="360" fill="#000"/><rect x="66" y="124" width="268" height="268" fill="#fff" filter="url(#soft)"/></mask>
       </defs>
+      <image id="hcov" x="40" y="98" width="320" height="320" preserveAspectRatio="xMidYMid slice" mask="url(#feather)" href=""/>
       <g clip-path="url(#win)">
-        <rect width="400" height="440" fill="#ff1aa8"/>
-        <g id="stripes"></g>
-        <rect width="400" height="440" fill="url(#vig)"/>
+        <g class="door l" clip-path="url(#hl)"><rect width="400" height="440" fill="#ff1aa8"/><g class="stripes"></g></g>
+        <g class="door r" clip-path="url(#hr)"><rect width="400" height="440" fill="#ff1aa8"/><g class="stripes"></g></g>
+        <rect id="vigR" width="400" height="440" fill="url(#vig)"/>
+        <g id="fly"></g>
       </g>
-      <g fill="none" stroke="#d0121f" stroke-width="3">
+      <g id="frame" fill="none" stroke="#d0121f" stroke-width="3">
         <path d="M40 440V170Q40 40 200 6Q360 40 360 170V440"/>
         <path d="M58 440V176Q58 60 200 26Q342 60 342 176V440" stroke-width="1.5"/>
         <path d="M24 440V164Q24 28 200 -8Q376 28 376 164V440" stroke-width="1.5"/>
@@ -113,7 +133,7 @@ select,input[type=text],input[type=number]{width:100%;font-size:16px;padding:11p
         <path d="M200 48a9 9 0 0 1 0 18a9 9 0 0 1 0-18M182 66a9 9 0 0 1 18 0a9 9 0 0 1-18 0M200 66a9 9 0 0 1 18 0a9 9 0 0 1-18 0M200 66a9 9 0 0 1 0 18a9 9 0 0 1 0-18" stroke-width="1.4"/>
         <path d="M58 300H90M310 300H342M58 410H342" stroke-width="1.5"/>
       </g>
-      <circle cx="200" cy="258" r="126" fill="#0d0b0c" opacity=".55"/>
+      <circle id="ringbg" cx="200" cy="258" r="126" fill="#0d0b0c" opacity=".55"/>
       <circle cx="200" cy="258" r="104" fill="none" stroke="#f3ecec" stroke-width="40"/>
       <g class="ring"><text font-family="UnifrakturMaguntia, serif" font-size="25" fill="#0d0b0c" dy="9"><textPath href="#rp" textLength="650" lengthAdjust="spacing">nunca lo mismo ✠ siempre algo nuevo ✠ otra época ✠</textPath></text></g>
     </svg>
@@ -537,8 +557,27 @@ function stripes() {
   const pat = []; while (x < 400) { const w = 4 + Math.floor(Math.random() * 24); pat.push([x, w, C[k++ % 7 === 0 ? Math.floor(Math.random() * 7) : Math.floor(Math.random() * 7)]]); x += w; }
   for (const off of [0, 400]) pat.forEach(([x, w, c]) => s += `<rect x="${x + off}" y="0" width="${w}" height="440" fill="${c}"/>`);
   for (let i = 0; i < 14; i++) { const y = Math.floor(Math.random() * 430), x0 = Math.floor(Math.random() * 760); s += `<rect x="${x0}" y="${y}" width="${30 + Math.floor(Math.random() * 90)}" height="${2 + Math.floor(Math.random() * 8)}" fill="${C[Math.floor(Math.random() * 7)]}"/>`; }
-  $('#stripes').innerHTML = s;
+  $$('.stripes').forEach(g => g.innerHTML = s);
 }
+/* carátulas que vuelan dentro del vitral mientras busca */
+const seenCovers = []; let collecting = false, flyT = null;
+function seeCover(u) { if (collecting && u && !u.startsWith('data:')) { seenCovers.push(u); if (seenCovers.length > 80) seenCovers.shift(); } }
+function spawnCover() {
+  const g = $('#fly'); if (!g || g.childElementCount > 14) return;
+  const url = seenCovers.length ? seenCovers[Math.floor(Math.random() * seenCovers.length)] : cover(String(Math.random()));
+  const sz = 56 + Math.random() * 60, x = 50 + Math.random() * (300 - sz), y = 60 + Math.random() * (330 - sz);
+  const im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+  im.setAttribute('href', url); im.setAttribute('x', x); im.setAttribute('y', y); im.setAttribute('width', sz); im.setAttribute('height', sz); im.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  im.style.setProperty('--fx', (Math.random() * 400 - 200) + 'px'); im.style.setProperty('--fy', (Math.random() * 400 - 200) + 'px'); im.style.setProperty('--fr', (Math.random() * 50 - 25) + 'deg');
+  g.appendChild(im); setTimeout(() => im.remove(), 2000);
+}
+function searching(on) {
+  collecting = on; $('#hero').classList.toggle('busy', on);
+  clearInterval(flyT); flyT = on ? setInterval(spawnCover, 300) : null;
+  if (on) { $('#hero').classList.remove('open'); spawnCover(); $('#goT').textContent = 'Buscando'; $('#goSub').textContent = 'armando tu mezcla…'; }
+  else paintHero();
+}
+function heroCover(url) { const h = $('#hcov'); if (!h || h.getAttribute('href') === url) return; h.setAttribute('href', url || ''); h.classList.remove('swap'); void h.getBoundingClientRect(); h.classList.add('swap'); }
 
 /* ---------- Spotify: auth PKCE ---------- */
 const SCOPES = 'user-read-recently-played user-top-read user-follow-read user-library-read user-library-modify user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-modify-private playlist-modify-public playlist-read-private streaming user-read-email user-read-private';
@@ -595,6 +634,7 @@ async function lfm(method, params = {}) {
 function trackLite(t, extra = {}) {
   if (!t || !t.id) return null;
   const al = t.album || extra.album || {};
+  if (collecting) seeCover((al.images || [])[1]?.url || (al.images || [])[0]?.url);
   return { id: t.id, uri: t.uri, name: t.name, artists: (t.artists || []).map(a => a.name), aids: (t.artists || []).map(a => a.id),
     img: (al.images || []).slice(-2)[0]?.url || (al.images || [])[0]?.url || '', year: String(al.release_date || '').slice(0, 4), dur: t.duration_ms || 0, url: t.external_urls?.spotify || '', ...extra.meta };
 }
@@ -782,7 +822,7 @@ function order(list, prev) {
 }
 
 /* ---------- la radio infinita ---------- */
-let jumpOk = false, lastStart = 0;
+let jumpOk = false, lastStart = 0, ctrl = false, lastAdopt = 0;
 /* una canción que pusiste desde Spotify: Vitral la toma, la deja sonar y después sigue con tu mezcla */
 function adopt(i) {
   const t = { id: i.id, uri: i.uri, name: i.name, artists: i.artists, img: i.img, year: '', dur: i.dur, src: 'tuya', why: 'Puesta desde Spotify' };
@@ -817,7 +857,7 @@ async function startPlayback(pos = radio.pos, ms = 0, devId = null, keep = false
   if (!uris.length) return;
   await noShuffle(dv.id);
   await api(`/me/player/play?device_id=${dv.id}`, { method: 'PUT', body: JSON.stringify({ uris, position_ms: Math.max(0, Math.floor(ms)) }) });
-  radio.pos = pos; radio.on = true; saveRadio(); if (!keep) lastUri = ''; lastStart = Date.now();
+  radio.pos = pos; radio.on = true; saveRadio(); if (!keep) lastUri = ''; lastStart = Date.now(); ctrl = true;
   nowTrack = radio.list[pos]; pb = { playing: true, ms, dur: nowTrack?.dur || pb.dur, at: Date.now(), dev: dv.name };
   paintAll(); setTimeout(syncNow, 1200);
 }
@@ -884,8 +924,15 @@ function onTrack(i) {
     if (idx > radio.pos + 1 && radio.on && !t?.q && !jumpOk) dlog(`Spotify saltó ${idx - radio.pos} canciones adelante (¿aleatorio activado en Spotify?)`);
     jumpOk = false;
     if (needReplan && radio.on && idx >= 0) { needReplan = false; setTimeout(() => locked(() => replanFromHere(true)), 400); }
-    if (idx >= 0) { radio.pos = idx; served[t.id] = Date.now(); store.set('served', served); saveRadio(); if (radio.on) locked(maybeExtend); }
-    else if (radio.on && i.uri && Date.now() - lastStart > 3000) adopt(i);
+    if (idx >= 0) { radio.pos = idx; served[t.id] = Date.now(); store.set('served', served); saveRadio(); if (radio.on) { ctrl = true; locked(maybeExtend); } }
+    else if (radio.on && i.uri && Date.now() - lastStart > 3000) {
+      const otherVitral = (/^Vitral/.test(i.dev || '') && i.devId !== sdkDev) || !i.cx, now = Date.now();
+      if (!ctrl || otherVitral || now - lastAdopt < 45000) {
+        radio.on = false; ctrl = false; saveRadio();
+        dlog(otherVitral ? 'Otro Vitral tomó el control; aquí dejo de manejar la música.' : !ctrl ? 'Suena algo que no puso este Vitral; solo lo muestro.' : 'Cambios seguidos desde fuera; dejo de manejar para no pelear con otro Vitral.');
+        if (ctrl === false && (otherVitral || now - lastAdopt < 45000)) toast('Otro Vitral o Spotify está manejando la música. Toca Revelar aquí para retomarla.', 5000);
+      } else { lastAdopt = now; adopt(i); }
+    }
     trIn(i.ms); paintList(); paintStats();
   }
   media(nowTrack, pb.playing); paintPlayer();
@@ -896,7 +943,7 @@ async function syncNow() {
     if (usingSdk()) { const st = await player.getCurrentState(); if (st) onTrack(fromSdk(st)); return; }
     const s = await api('/me/player?additional_types=track');
     if (s?.shuffle_state && radio.on) { noShuffle(s.device?.id); if (!shuffleWarned) { shuffleWarned = true; toast('Apagué el aleatorio de Spotify: Vitral ya revuelve a su manera y el aleatorio le desordenaba la cola.', 6000); dlog('Aleatorio de Spotify estaba activado; lo apagué.'); } }
-    if (s?.item) onTrack({ uri: s.item.linked_from?.uri || s.item.uri, id: s.item.id, name: s.item.name, artists: s.item.artists.map(a => a.name), img: (s.item.album?.images || [])[0]?.url || '', playing: s.is_playing, ms: s.progress_ms, dur: s.item.duration_ms, dev: s.device?.name || '', devId: s.device?.id || '', devType: s.device?.type || '' });
+    if (s?.item) onTrack({ uri: s.item.linked_from?.uri || s.item.uri, id: s.item.id, name: s.item.name, artists: s.item.artists.map(a => a.name), img: (s.item.album?.images || [])[0]?.url || '', playing: s.is_playing, ms: s.progress_ms, dur: s.item.duration_ms, dev: s.device?.name || '', devId: s.device?.id || '', devType: s.device?.type || '', cx: s.context?.uri || '' });
     else if (pb.playing) { pb.playing = false; paintPlayer(); }
   } catch (e) { if (e.fatal) toast(e.message); }
 }
@@ -996,7 +1043,7 @@ const NEED = ['streaming', 'playlist-read-private'];
 const missingScope = () => tok && NEED.some(x => !String(tok.s || '').includes(x));
 function fromSdk(st) {
   const c = st.track_window.current_track;
-  return { uri: c.linked_from?.uri || c.uri, id: c.id || c.uri.split(':').pop(), name: c.name, artists: (c.artists || []).map(a => a.name), img: (c.album?.images || [])[0]?.url || '', playing: !st.paused, ms: st.position, dur: st.duration, dev: MYNAME, devId: sdkDev, devType: 'Vitral' };
+  return { uri: c.linked_from?.uri || c.uri, id: c.id || c.uri.split(':').pop(), name: c.name, artists: (c.artists || []).map(a => a.name), img: (c.album?.images || [])[0]?.url || '', playing: !st.paused, ms: st.position, dur: st.duration, dev: MYNAME, devId: sdkDev, devType: 'Vitral', cx: st.context?.uri || '' };
 }
 let pbErrs = [];
 function onSdkError(message) {
@@ -1127,12 +1174,27 @@ async function transferTo(id) {
   if (demo) { toast('En la demo no se cambia de dispositivo.'); return; }
   try {
     await api('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [id], play: true }) });
-    actDev = { id, name: id === sdkDev ? MYNAME : (actDev?.name || '') };
+    actDev = { id, name: id === sdkDev ? MYNAME : (actDev?.name || '') }; ctrl = true; lastStart = Date.now();
     toast(id === sdkDev ? 'Ahora suena en este dispositivo' : 'Listo, cambié el dispositivo');
     $('#devs').hidden = true; setTimeout(syncNow, 1200); setTimeout(syncNow, 3000);
   } catch (e) { toast(e.message, 5000); }
 }
 
+let onSpotify = false;
+async function goVitral() {
+  activate();
+  if (demo) return toast('En la demo no se conecta a Spotify.');
+  const broken = store.get('sdkBroken', null);
+  cfg.out = 'app'; saveCfg(); store.del('sdkBroken'); pbErrs = []; sdkFail = '';
+  toast(broken ? 'Lo intento dentro de Vitral (en este dispositivo falló antes)…' : 'Pasando la música a Vitral…', 4000);
+  loadSDK();
+  for (let k = 0; k < 48 && !sdkDev && !sdkFail; k++) await sleep(250);
+  if (!sdkDev) {
+    cfg.out = 'spotify'; saveCfg(); if (broken) store.set('sdkBroken', broken); paintOut();
+    return toast('Este navegador no deja que Spotify suene dentro de Vitral. Sigue sonando en Spotify.', 6000);
+  }
+  await transferTo(sdkDev);
+}
 async function goSpotify() {
   activate();
   if (demo) return toast('En la demo no se conecta a Spotify.');
@@ -1144,7 +1206,7 @@ async function goSpotify() {
     if (actDev && actDev.id === dv.id) { toast('Ya está sonando en Spotify (' + dv.name + ')'); }
     else if (pb.playing || actDev) { await noShuffle(dv.id); await api('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [dv.id], play: true }) }); }
     else if (radio.list.length && radio.pos >= 0) await startPlayback(radio.pos, pb.ms || 0, dv.id);
-    actDev = { id: dv.id, name: dv.name, type: dv.type };
+    actDev = { id: dv.id, name: dv.name, type: dv.type }; ctrl = true; lastStart = Date.now();
     if (player) { setTimeout(() => { try { player.disconnect(); } catch {} player = null; sdkDev = null; sdkState = null; sdkLoading = false; paintOut(); }, 1500); }
     showWarn(false); toast(`Sonando en Spotify (${dv.name}). Vitral sigue manejando la mezcla.`, 5000);
     paintOut(); paintPlayer(); setTimeout(syncNow, 1200);
@@ -1154,15 +1216,16 @@ async function goSpotify() {
 /* ---------- revelar ---------- */
 async function revelar() {
   if (busy) return;
-  if (demo) return radio.on ? applyMix('Revolví lo que viene') : demoStart();
+  if (demo) { if (!radio.on) return demoStart(); searching(true); applyMix('Revolví lo que viene'); return setTimeout(() => searching(false), 1600); }
   if (!tok) { go('cfg'); return toast('Primero conecta Spotify (o toca Probar demo).'); }
   if (radio.on && radio.list.length) {
     if (!pb.playing) return ctlPlay();
-    return locked(() => applyMix('Revolví lo que viene'));
+    searching(true); return locked(async () => { await applyMix('Revolví lo que viene'); setTimeout(() => searching(false), 1200); });
   }
-  busy = true; $('#hero').classList.add('busy'); $('#go').disabled = true;
+  busy = true; searching(true); $('#go').disabled = true;
   try {
     ctx = null; pools = emptyPools();
+    (profile?.favs || []).forEach(t => seeCover(t.img));
     await ensureCtx(); paintStats();
     prog(0.7, 'Escogiendo las primeras canciones…');
     const first = await nextBatch(8, null);
@@ -1171,9 +1234,8 @@ async function revelar() {
     prog(0.9, 'Arrancando…');
     await startPlayback(0, 0);
     prog(1, 'Sonando sin parar. Mueve la mezcla cuando quieras.');
-    openFull();
   } catch (e) { prog(0, e.message); toast(e.message, 5000); if (e.fatal) go('cfg'); }
-  finally { busy = false; $('#hero').classList.remove('busy'); $('#go').disabled = false; paintHero(); }
+  finally { busy = false; $('#go').disabled = false; setTimeout(() => searching(false), 900); }
 }
 async function savePlaylist() {
   if (demo) { toast('En la demo no se crea la playlist. Conéctate para usar Mix.'); return; }
@@ -1464,7 +1526,9 @@ function paintEras() {
   $('#eraFrom').innerHTML = opt(cfg.eraFrom); $('#eraTo').innerHTML = opt(cfg.eraTo);
 }
 function paintHero() {
+  if (collecting) return;
   const live = radio.on && radio.list.length > 0;
+  if (!collecting) $('#hero').classList.toggle('open', !!(live && (nowTrack || radio.list[radio.pos])));
   $('#hero').classList.toggle('live', live && pb.playing);
   $('#goT').textContent = live ? (pb.playing ? 'Revolver' : 'Seguir') : 'Revelar';
   $('#goSub').textContent = live ? (pb.playing ? 'cambiar lo que viene' : 'continuar donde ibas') : 'música sin parar';
@@ -1494,13 +1558,15 @@ function paintPlayer() {
   $('#full').classList.toggle('paused', !pb.playing);
   if (!t) { $('#fT').textContent = 'Nada sonando'; $('#fA').textContent = 'Toca Revelar para empezar'; $('#fWhy').hidden = true; setImg($('#gx'), cover('nada')); return; }
   const img = t.img || cover(t.id || t.uri);
-  if ($('#mImg').dataset.u !== img) { $('#mImg').src = img; $('#mImg').dataset.u = img; setImg($('#gx'), img); tintFrom(img); }
+  if ($('#mImg').dataset.u !== img) { $('#mImg').src = img; $('#mImg').dataset.u = img; setImg($('#gx'), img); tintFrom(img); heroCover(img); }
   const away = actDev && actDev.id !== sdkDev && !demo;
   $('#mT').textContent = t.name; $('#mA').innerHTML = away ? `<b>En ${esc(actDev.name)}</b> · ${esc(t.artists.join(', '))}` : (radio.on ? '<b>●</b> ' : '') + esc(t.artists.join(', '));
   $('#fDevName').textContent = demo ? 'Este dispositivo' : actDev ? (actDev.id === sdkDev ? 'Este dispositivo' : actDev.name) : 'Elegir dispositivo';
   $('#fHere').hidden = !(away && sdkDev);
   const onSpot = !demo && actDev && actDev.id !== sdkDev && !/^Vitral/.test(actDev.name || '');
-  $('#fSpot').classList.toggle('on', !!onSpot); $('#fSpotT').textContent = onSpot ? 'En Spotify ✓' : 'Sonar en Spotify';
+  onSpotify = !!onSpot;
+  $('#fSpot').classList.toggle('on', onSpotify); $('#fSpotT').innerHTML = onSpotify ? 'En Spotify ✓<br><small style="font-weight:500">Toca para volver</small>' : 'Sonar en Spotify';
+  $('#fSpot').setAttribute('aria-label', onSpotify ? 'Volver a sonar dentro de Vitral' : 'Manejar y sonar en la app de Spotify');
   $('#fT').textContent = t.name; $('#fA').textContent = t.artists.join(', ') + (t.year ? ' · ' + t.year : '');
   const S = SRC[t.src] || XSRC[t.src];
   if (S) { $('#fWhy').hidden = false; $('#fWhy').textContent = t.why || S.name; $('#fWhy').style.background = S.col; } else $('#fWhy').hidden = true;
@@ -1595,11 +1661,12 @@ function demoMore(n) {
 }
 function demoTop() { if (upcoming().length < 4) { radio.list.push(...demoMore(8)); } }
 function demoStart() {
+  DEMO.forEach(t => seenCovers.push(cover(t.id + 'x')));
   profile = profile && !profile.demo ? profile : { demo: true, ts: Date.now(), known: Array.from({ length: 1847 }, (_, i) => 'k' + i), keys: [], artistNames: Array.from({ length: 312 }, (_, i) => 'a' + i), artists: [], followed: [], favs: [] };
   radio = { on: true, list: demoMore(10), pos: 0 }; nowTrack = radio.list[0];
   pb = { playing: true, ms: 0, dur: 200000, at: Date.now(), dev: 'Demo' }; saveRadio();
   $('#stage').textContent = 'Demo sonando (datos de ejemplo). Mueve la mezcla y mira cómo cambia lo que viene.';
-  paintAll(); openFull();
+  searching(true); setTimeout(() => { searching(false); paintAll(); }, 2600); paintAll();
 }
 function demoStep(dir) {
   const j = radio.pos + dir; if (!radio.list[j]) return;
@@ -1614,6 +1681,7 @@ function go(v) {
   if (v === 'set') { paintList(); loadDiscover(); }
   if (v === 'find') { paintRecent(); setTimeout(() => { if (!$('#q').value) $('#q').focus(); }, 50); }
   if (v === 'cfg') { paintCfg(); paintLog(); }
+  document.querySelector('header').classList.remove('hid');
   window.scrollTo(0, 0); window.claude?.hot?.snapshot?.(() => ({ tab }));
 }
 $$('nav button').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
@@ -1641,7 +1709,7 @@ let miniSwiped = 0;
   box.addEventListener('pointerdown', e => { if (e.target.closest('.ib')) return; on = true; x0 = e.clientX; y0 = e.clientY; dx = 0; lock = null; pid = e.pointerId; });
   box.addEventListener('pointermove', e => {
     if (!on || e.pointerId !== pid) return; const mx = e.clientX - x0, my = e.clientY - y0;
-    if (!lock) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) { lock = 'x'; try { box.setPointerCapture(pid); } catch {} } else if (Math.abs(my) > 10) { on = false; return; } else return; }
+    if (!lock) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) { lock = 'x'; try { box.setPointerCapture(pid); } catch {} } else if (Math.abs(my) > 10) { on = false; if (my < -10) openFull(); return; } else return; }
     dx = Math.max(-170, Math.min(170, mx)); box.style.transform = `translateX(${dx}px)`; box.style.opacity = String(1 - Math.min(0.6, Math.abs(dx) / 260));
   });
   const end = () => {
@@ -1657,7 +1725,18 @@ $('#mPlay').addEventListener('click', ctlPlay);
 $('#mNext').addEventListener('click', () => ctlSkip(1));
 $('#fClose').addEventListener('click', () => closeFull());
 $('#fToSet').addEventListener('click', () => { closeFull(); go('set'); });
-$('#fSpot').addEventListener('click', goSpotify);
+$('#fSpot').addEventListener('click', () => onSpotify ? goVitral() : goSpotify());
+{ let lastY = scrollY; const hd = document.querySelector('header');
+  addEventListener('scroll', () => { const y = scrollY; if (y > lastY + 6 && y > 90) hd.classList.add('hid'); else if (y < lastY - 6 || y < 40) hd.classList.remove('hid'); lastY = y; }, { passive: true }); }
+{ const f = $('#full'); let y0 = 0, x0 = 0, dy = 0, on = false, lock = null, pid = null;
+  f.addEventListener('pointerdown', e => { if (f.scrollTop > 4 || e.target.closest('.seek,.ctrl,.list,#fSpot,#devs')) return; on = true; y0 = e.clientY; x0 = e.clientX; dy = 0; lock = null; pid = e.pointerId; });
+  f.addEventListener('pointermove', e => {
+    if (!on || e.pointerId !== pid) return; const my = e.clientY - y0, mx = e.clientX - x0;
+    if (!lock) { if (my > 10 && my > Math.abs(mx)) { lock = 'y'; f.style.transition = 'none'; try { f.setPointerCapture(pid); } catch {} } else if (Math.abs(mx) > 10 || my < -10) { on = false; return; } else return; }
+    dy = Math.max(0, my); f.style.transform = `translateY(${dy}px)`;
+  });
+  const end = () => { if (!on) return; on = false; f.style.transition = ''; f.style.transform = ''; if (lock === 'y' && dy > 110) closeFull(); };
+  f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end); }
 $('#fPlay').addEventListener('click', ctlPlay);
 $('#fNext').addEventListener('click', () => ctlSkip(1));
 $('#fPrev').addEventListener('click', () => ctlSkip(-1));
